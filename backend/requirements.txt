@@ -1,0 +1,23 @@
+# Classical Tamil Epigraphy Suite — Backend Dependencies (Free Tier RAM-Optimized)
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# FastAPI Web Framework
+fastapi>=0.100.0
+uvicorn[standard]>=0.22.0
+python-multipart>=0.0.6
+
+# AI / Deep Learning Models (Lightweight CPU Wheels for Free Servers)
+torch>=2.0.0
+torchvision>=0.15.0
+timm>=0.9.0
+ultralytics>=8.0.0
+# (Gemini is called over plain HTTPS in gemini_engine.py: no client library)
+
+# Computer Vision & Image Processing (Headless for Server Deployment)
+opencv-python-headless>=4.8.0
+Pillow>=9.5.0
+numpy>=1.24.0
+# (the training scripts' extra packages are in scripts/training/requirements.txt)
+
+# Authentication
+PyJWT>=2.8.0

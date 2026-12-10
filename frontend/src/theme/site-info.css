@@ -1,0 +1,66 @@
+/* The Institute's footer (SiteInfo.jsx): who it is, contact, its online
+   collections, its channels, then the notice. Light at the foot of the
+   workspace, a band of paler stone over its sandstone (workspace.css); dark
+   on the site's own pages. */
+.cict {
+  --ci-ink: #2a2119; --ci-ink-2: #45372a; --ci-ink-3: #5a4834;
+  --ci-line: rgba(96, 64, 32, 0.2); --ci-accent: #6e4210; --ci-bg: rgba(241, 227, 204, 0.55); --ci-base: rgba(241, 227, 204, 0.35);
+  color: var(--ci-ink-2); font-size: 0.875rem; line-height: 1.6;
+  background: var(--ci-bg); border-top: 1px solid var(--ci-line);
+}
+.cict--dark {
+  --ci-ink: #fbf1df; --ci-ink-2: #d9ccb8; --ci-ink-3: #b3a690;
+  --ci-line: rgba(232, 207, 149, 0.18); --ci-accent: #f0c977; --ci-bg: transparent; --ci-base: rgba(0, 0, 0, 0.18);
+  border-top: 0;
+}
+.cict-inner {
+  display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); gap: 2rem 2.5rem;
+  max-width: 1360px; margin: 0 auto; padding: 2.75rem 2rem 2.25rem;
+}
+.cict-kicker { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ci-accent); }
+:lang(ta) .cict-kicker { letter-spacing: 0.02em; text-transform: none; font-size: 0.75rem; }
+.cict-brand h2 { margin: 0.3rem 0 0; font-family: var(--font-display); font-size: 1.6rem; font-weight: 600; line-height: 1.15; color: var(--ci-ink); }
+:lang(ta) .cict-brand h2 { font-family: 'Noto Serif Tamil', serif; font-size: 1.2rem; line-height: 1.45; }
+.cict-alt { margin-top: 0.2rem; font-family: 'Noto Serif Tamil', var(--font-serif), serif; font-size: 0.9375rem; color: var(--ci-ink-2); }
+.cict-alt:lang(en) { font-family: var(--font-display); font-size: 1.05rem; }
+.cict-status { margin-top: 0.75rem; font-size: 0.8125rem; font-weight: 600; color: var(--ci-ink); }
+.cict-about { margin-top: 0.5rem; max-width: 34rem; font-size: 0.8438rem; line-height: 1.65; color: var(--ci-ink-2); }
+.cict-col h3 {
+  margin: 0 0 0.75rem; padding-bottom: 0.55rem; border-bottom: 1px solid var(--ci-line);
+  font-family: var(--font-sans); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ci-ink-3);
+}
+:lang(ta) .cict-col h3 { letter-spacing: 0.02em; text-transform: none; font-size: 0.8125rem; }
+.cict address { display: grid; font-style: normal; color: var(--ci-ink); }
+.cict-list { list-style: none; display: grid; gap: 0.3rem; margin: 0.8rem 0 0; padding: 0; }
+.cict-list li { display: flex; flex-wrap: wrap; gap: 0 0.5rem; }
+.cict-k { min-width: 4.5rem; color: var(--ci-ink-3); }
+.cict-hours { margin-top: 0.6rem; font-size: 0.8125rem; color: var(--ci-ink-3); }
+.cict a { color: var(--ci-ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ci-accent) 45%, transparent); text-underline-offset: 3px; }
+.cict a:hover { color: var(--ci-accent); text-decoration-color: currentColor; }
+.cict a:focus-visible { outline: 2px solid var(--ci-accent); outline-offset: 2px; border-radius: 2px; }
+.cict-links { list-style: none; display: grid; gap: 0.45rem; margin: 0; padding: 0; }
+.cict-links a { display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none; }
+.cict-links a:hover { text-decoration: underline; }
+.cict-ext { flex: none; width: 0.7rem; height: 0.7rem; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.6; }
+
+.cict-base {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0.75rem 2rem;
+  max-width: 1360px; margin: 0 auto; padding: 1.25rem 2rem 1.75rem; border-top: 1px solid var(--ci-line);
+  font-size: 0.8125rem; color: var(--ci-ink-3);
+}
+.cict-note { max-width: 46rem; }
+.cict-note strong { display: inline; margin-right: 0.4rem; font-family: inherit; color: var(--ci-ink-2); }
+.cict-copy { grid-column: 2; grid-row: 1; white-space: nowrap; }
+
+/* the dark footer keeps the site's striped top edge (index.css .site-footer) */
+.cict--dark .cict-inner { padding-top: 2.5rem; }
+
+@media (max-width: 1100px) {
+  .cict-inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cict-brand { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .cict-inner { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; padding: 2rem 1rem 1.5rem; }
+  .cict-base { grid-template-columns: minmax(0, 1fr); padding: 1rem 1rem 1.5rem; }
+  .cict-copy { grid-column: 1; grid-row: auto; white-space: normal; }
+}

@@ -1,0 +1,648 @@
+/* The workspace: one page for reading one photo. It is the face of the fresh
+   slab in the courtyard wall, at the end of the 3D journey, so it is the
+   wall's own sandstone, dressed smooth and so a little lighter than the
+   weathered blocks round it, with its grain; the cards on it are of a paler,
+   honed stone; dark ink, and one deep brass accent for what the visitor acts
+   on. Also the plain reading page. Every text colour here holds at least
+   4.5:1 on the ground it stands on (on the sandstone itself: the --w-ground-*
+   colours). */
+
+/* the page itself: the sandstone, its fine grain of sand, a slow mottling,
+   and the daylight a little stronger at the top. The administrators' pages
+   stand on it too (admin.css). */
+.wsp-page-bg, html.is-admin #root {
+  background-color: #d7b38b;
+  background-image:
+    radial-gradient(120% 65% at 50% 0%, rgba(236, 206, 166, 0.7), rgba(236, 206, 166, 0) 72%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='720'%3E%3Cfilter id='m' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0045' numOctaves='3' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .36 0 0 0 0 .2 1.3 0 0 0 -.52'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)' opacity='.45'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='d' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .24 0 0 0 0 .14 1.6 0 0 0 -.84'/%3E%3C/filter%3E%3Cfilter id='l' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='1' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .96 0 0 0 0 .88 1.6 0 0 0 -.86'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23d)' opacity='.6'/%3E%3Crect width='100%25' height='100%25' filter='url(%23l)' opacity='.6'/%3E%3C/svg%3E");
+  background-size: auto, 720px 720px, 180px 180px;
+}
+.wsp-page { min-height: calc(100dvh - 4.5rem); color: #2a2119; }
+
+.wsp {
+  --w-ink: #2a2119;
+  --w-ink-2: #45372a;
+  --w-ink-3: #5c4a36;
+  --w-line: #d6be98;
+  --w-line-2: #c3a57b;
+  --w-raised: #f1e3cc;
+  --w-raised-2: #ead8bc;
+  --w-raised-hi: #f7ecdb;
+  --w-sunk: #e0c8a6;
+  --w-accent: #774812;
+  --w-accent-2: #623a0c;
+  --w-accent-soft: rgba(150, 100, 35, 0.15);
+  --w-accent-ink: #fff8ec;
+  --w-gold: #b8892f;
+  --w-ok: #2c5e3a;
+  /* on the sandstone itself, outside the cards */
+  --w-ground-ink-2: #45372a;
+  --w-ground-accent: #5f390c;
+  --w-ground-line: rgba(96, 64, 32, 0.24);
+  --w-r: 14px;
+  /* a card is a paler, honed stone set on the ground: a lit upper edge, a
+     soft shadow under it */
+  --w-shadow: inset 0 1px 0 rgba(255, 248, 234, 0.7), 0 1px 2px rgba(60, 40, 18, 0.12), 0 14px 30px -16px rgba(60, 40, 18, 0.4);
+  position: relative; width: 100%; max-width: 1360px; margin: 0 auto; padding: 1.5rem 2rem 3.5rem;
+  color: var(--w-ink); font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.55;
+}
+.wsp :focus-visible { outline: 2px solid var(--w-accent); outline-offset: 2px; }
+/* one serif (the display face) for the page title and the dialog; the rest is sans */
+.wsp h2, .wsp h3 { font-family: var(--font-sans); }
+
+/* ── Head: title, the three steps, the way back ── */
+.wsp-head {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem 2rem;
+  padding-bottom: 1.25rem; margin-bottom: 1.75rem; border-bottom: 1px solid var(--w-ground-line);
+}
+.wsp-titles { margin-right: auto; }
+.wsp-kicker { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--w-ground-accent); }
+.wsp-titles h1 { margin-top: 0.2rem; font-family: var(--font-display); font-weight: 600; font-size: clamp(1.75rem, 2.6vw, 2.25rem); line-height: 1.1; color: var(--w-ink); }
+:lang(ta) .wsp-titles h1 { font-size: clamp(1.5rem, 2.2vw, 1.9rem); line-height: 1.3; }
+.wsp-steps { list-style: none; display: flex; align-items: center; }
+.wsp-steps li { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; color: var(--w-ground-ink-2); white-space: nowrap; }
+.wsp-steps li + li::before { content: ''; width: 1.75rem; height: 1px; margin: 0 0.6rem; background: var(--w-ground-line); }
+.wsp-steps li span {
+  display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  border: 1px solid var(--w-line-2); background: var(--w-raised); font-size: 0.75rem; font-weight: 600;
+}
+.wsp-steps li.is-done { color: var(--w-ink-2); }
+.wsp-steps li.is-done span { background: var(--w-accent-soft); border-color: rgba(128, 80, 26, 0.4); color: var(--w-accent); }
+.wsp-steps li.is-now { color: var(--w-ink); font-weight: 600; }
+.wsp-steps li.is-now span { background: var(--w-accent); border-color: var(--w-accent); color: var(--w-accent-ink); }
+.wsp-back {
+  display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.25rem; padding: 0 0.9rem; border-radius: 8px; cursor: pointer;
+  background: var(--w-raised); border: 1px solid var(--w-line-2); color: var(--w-ink-2); font: inherit; font-size: 0.8125rem;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.wsp-back:hover { color: var(--w-ink); border-color: var(--w-ink-3); }
+
+/* ── Buttons and links ── */
+.wsp-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 1.25rem;
+  border-radius: 10px; border: 1px solid var(--w-line-2); background: var(--w-raised); cursor: pointer;
+  color: var(--w-ink); font: inherit; font-size: 0.9375rem; font-weight: 600; white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.wsp-btn:hover { border-color: var(--w-ink-3); }
+.wsp-btn--primary { background: var(--w-accent); border-color: var(--w-accent); color: var(--w-accent-ink); box-shadow: 0 1px 2px rgba(72, 50, 24, 0.18); }
+.wsp-btn--primary:hover { background: var(--w-accent-2); border-color: var(--w-accent-2); }
+.wsp-btn--small { min-height: 2.25rem; padding: 0 0.9rem; font-size: 0.8125rem; }
+.wsp-btn:disabled { cursor: not-allowed; background: var(--w-sunk); border-color: var(--w-line); color: var(--w-ink-3); box-shadow: none; }
+.wsp-link {
+  background: none; border: 0; padding: 0.15rem 0; font: inherit; font-size: 0.8125rem; font-weight: 600; color: var(--w-accent); cursor: pointer;
+  text-decoration: underline; text-decoration-color: rgba(140, 90, 23, 0.35); text-underline-offset: 3px;
+}
+.wsp-link:hover { text-decoration-color: currentColor; }
+.wsp-link:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ── 1 · Upload: the drop area and what makes a good photo ── */
+.wsp-upload { display: grid; gap: 1.75rem; max-width: 46rem; margin: 2.5rem auto 0; }
+.wsp-drop {
+  display: flex; flex-direction: column; align-items: center; gap: 0.55rem; text-align: center; cursor: pointer;
+  padding: 3.25rem 2rem 2.75rem; border-radius: 18px;
+  border: 1.5px dashed var(--w-line-2); background: var(--w-raised); box-shadow: var(--w-shadow);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.wsp-drop:hover, .wsp-drop.is-over { border-color: var(--w-accent); background: var(--w-raised-hi); }
+.wsp-upload-icon {
+  width: 3.5rem; height: 3.5rem; padding: 0.6rem; margin-bottom: 0.5rem; border-radius: 50%; background: var(--w-accent-soft);
+  fill: none; stroke: var(--w-accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+.wsp-drop h2 { font-size: 1.25rem; font-weight: 600; line-height: 1.35; color: var(--w-ink); }
+.wsp-drop-sub { max-width: 30rem; color: var(--w-ink-2); }
+.wsp-drop-meta { margin-top: 0.15rem; font-size: 0.75rem; color: var(--w-ink-3); }
+.wsp-tips { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+.wsp-tips li { display: flex; align-items: flex-start; gap: 0.75rem; }
+.wsp-tips svg { flex: none; width: 1.5rem; height: 1.5rem; margin-top: 0.05rem; fill: none; stroke: var(--w-ground-accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.wsp-tips strong { display: block; font-size: 0.875rem; font-weight: 600; color: var(--w-ink); }
+.wsp-tips span { display: block; margin-top: 0.1rem; font-size: 0.8125rem; line-height: 1.5; color: var(--w-ground-ink-2); }
+.wsp-upload-note { padding-top: 1.25rem; border-top: 1px solid var(--w-ground-line); text-align: center; font-size: 0.8125rem; color: var(--w-ground-ink-2); }
+
+/* ── 2 · The desk: the photo, and beside it the panel. Once there is a
+   result, the result takes the wider column. ── */
+.wsp-desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem); gap: 1.5rem; align-items: start; }
+.wsp-desk.is-done { grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr); }
+.wsp-stage {
+  position: relative; min-width: 0; padding: 1rem; border-radius: var(--w-r);
+  background: var(--w-raised); border: 1px solid var(--w-line); box-shadow: var(--w-shadow); transition: border-color 0.2s ease;
+}
+.wsp-desk.is-over .wsp-stage { border-color: var(--w-accent); }
+.wsp-panel { display: grid; gap: 1rem; min-width: 0; }
+.wsp-card { padding: 1.25rem; border-radius: var(--w-r); background: var(--w-raised); border: 1px solid var(--w-line); box-shadow: var(--w-shadow); }
+
+/* the photo and what is drawn over it */
+.wsp-pic { position: relative; display: block; width: fit-content; max-width: 100%; margin: 0 auto; line-height: 0; border-radius: 8px; overflow: hidden; }
+.wsp-pic img { display: block; max-width: 100%; max-height: calc(100svh - 15rem); min-height: 12rem; width: auto; height: auto; user-select: none; -webkit-user-drag: none; background: var(--w-sunk); }
+.wsp-desk.is-done .wsp-pic img { max-height: calc(100svh - 13rem); }
+.wsp-overlay { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wsp-pic--regions.is-live .wsp-overlay { cursor: crosshair; touch-action: none; }
+.wsp-dim { fill: rgba(24, 16, 8, 0.5); pointer-events: none; }
+
+.wsp-line polygon { fill: rgba(255, 214, 140, 0); stroke: rgba(255, 236, 196, 0.85); stroke-width: 1.5; stroke-dasharray: 6 5; transition: fill 0.2s ease, stroke 0.2s ease; }
+.wsp-line circle { fill: rgba(255, 252, 246, 0.94); stroke: #8c5a17; stroke-width: 1.5; transition: fill 0.2s ease; }
+.wsp-line text { fill: #4a2f0c; font-family: 'Noto Sans', sans-serif; font-weight: 700; pointer-events: none; user-select: none; }
+.wsp-line.is-on polygon { fill: rgba(255, 204, 120, 0.14); stroke: #f3c86b; stroke-width: 2.5; stroke-dasharray: none; }
+.wsp-line.is-on circle { fill: #8c5a17; stroke: #fff4dc; }
+.wsp-line.is-on text { fill: #fffaf0; }
+.wsp-line.is-faint polygon { fill: none; stroke: rgba(255, 236, 196, 0.55); stroke-width: 1; stroke-dasharray: 3 5; }
+.wsp-pic--lines.is-live .wsp-line { cursor: pointer; }
+.wsp-pic--lines.is-live .wsp-line:hover polygon { fill: rgba(255, 214, 140, 0.16); stroke: #ffe1a0; }
+
+.wsp-region rect { fill: rgba(255, 204, 120, 0.12); stroke: #f3c86b; stroke-width: 2.5; }
+.wsp-region text { fill: #fff4dc; font-family: 'Noto Sans', sans-serif; font-weight: 700; paint-order: stroke; stroke: rgba(40, 24, 8, 0.85); stroke-width: 3px; pointer-events: none; }
+.wsp-region-x { cursor: pointer; }
+.wsp-region-x circle { fill: #fffdf9; stroke: #8c5a17; stroke-width: 1.5; }
+.wsp-region-x path { stroke: #4a2f0c; stroke-width: 2; fill: none; }
+.wsp-region-x:hover circle { fill: #f6dccf; }
+.wsp-draft { fill: rgba(255, 214, 140, 0.16); stroke: #ffe1a0; stroke-width: 2; stroke-dasharray: 6 4; }
+
+/* while a photo is read: corner marks frame it; the chosen lines are outlined
+   (breathing while they are found), a reading head travels along each in turn
+   while its letters are read, and the lines read are filled in at the end */
+.wsp-pic.is-reading img { filter: brightness(0.86) saturate(0.85); transition: filter 0.6s ease; }
+.wsp-corners { fill: none; stroke: rgba(255, 250, 238, 0.92); stroke-width: 2; stroke-linecap: square; }
+.wsp-pic.is-reading .wsp-line.is-on polygon { stroke: #f3c86b; stroke-width: 2; fill: rgba(255, 204, 120, 0.06); }
+.wsp-pic.is-phase-0 .wsp-line.is-on polygon { animation: wsp-find 1.4s ease-in-out infinite; }
+@keyframes wsp-find { 50% { stroke-opacity: 0.35; } }
+.wsp-readhead { mix-blend-mode: screen; }
+.wsp-read { fill: rgba(255, 214, 140, 0.2); stroke: #f3c86b; stroke-width: 2; animation: wsp-read-in 0.5s ease both; }
+@keyframes wsp-read-in { from { fill-opacity: 0; } }
+/* uploading: a thin bar runs along the photo's foot */
+.wsp-pic-busy { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; overflow: hidden; background: rgba(255, 250, 238, 0.35); }
+.wsp-pic-busy::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 35%;
+  background: linear-gradient(90deg, transparent, #f3c86b 40%, #fff1cf 60%, transparent);
+  animation: wsp-run 1.3s ease-in-out infinite;
+}
+@keyframes wsp-run { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+.wsp-file { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.4rem 1rem; margin-top: 0.85rem; padding: 0 0.15rem; font-size: 0.8125rem; color: var(--w-ink-3); }
+.wsp-file span { overflow-wrap: anywhere; }
+
+/* while the photo is uploaded and its lines are found */
+.wsp-wait { display: flex; align-items: center; gap: 0.9rem; }
+.wsp-wait strong { display: block; font-size: 0.9375rem; font-weight: 600; }
+.wsp-wait div span { display: block; font-size: 0.8125rem; color: var(--w-ink-2); }
+.wsp-wait .wsp-wake { margin-top: 0.45rem; padding-top: 0.45rem; border-top: 1px solid var(--w-line, rgba(120, 90, 50, 0.2)); color: var(--w-ink); }
+.wsp-spin { flex: none; width: 1.15rem; height: 1.15rem; border-radius: 50%; border: 2px solid rgba(140, 90, 23, 0.2); border-top-color: var(--w-accent); animation: wsp-spin 0.9s linear infinite; }
+@keyframes wsp-spin { to { transform: rotate(360deg); } }
+
+/* the small switch: the way of reading, changeable at any time */
+.wsp-switch-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.6rem; }
+.wsp-label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--w-ink-3); }
+.wsp-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 11px; background: var(--w-sunk); border: 1px solid var(--w-line); }
+.wsp-seg button {
+  display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.55rem 0.25rem 0.5rem;
+  border: 0; border-radius: 8px; background: transparent; cursor: pointer;
+  color: var(--w-ink-2); font: inherit; font-size: 0.8125rem; font-weight: 600; line-height: 1.2;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.wsp-seg button:hover:not(:disabled) { background: rgba(251, 244, 232, 0.6); color: var(--w-ink); }
+.wsp-seg button[aria-checked="true"] { background: var(--w-raised); color: var(--w-ink); box-shadow: 0 1px 2px rgba(72, 50, 24, 0.14), inset 0 0 0 1px rgba(140, 90, 23, 0.45); }
+.wsp-seg button:disabled { opacity: 0.4; cursor: not-allowed; }
+.wsp-seg .wsp-mode-icon { width: 30px; height: 21px; }
+.wsp-mode-icon { flex: none; width: 40px; height: 28px; overflow: visible; }
+.wsp-mode-icon line { stroke: rgba(140, 90, 23, 0.42); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 1.5 3.6; }
+.wsp-mode-icon line.is-on { stroke: var(--w-accent); stroke-dasharray: none; }
+.wsp-mode-icon rect { fill: rgba(184, 137, 47, 0.12); stroke: var(--w-accent); stroke-width: 1.3; stroke-dasharray: 3 2; }
+
+.wsp-controls { margin-top: 1.1rem; padding-top: 1.1rem; border-top: 1px solid var(--w-line); }
+.wsp-howto { font-size: 0.875rem; line-height: 1.55; color: var(--w-ink-2); }
+.wsp-warn { margin-bottom: 0.75rem; padding: 0.65rem 0.8rem; border-radius: 8px; font-size: 0.8438rem; line-height: 1.5; color: #6d2418; background: #fbefe9; border: 1px solid #ebc6b8; }
+.wsp-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr)); gap: 0.4rem; margin: 0.9rem 0 0.75rem; }
+.wsp-chip {
+  height: 2.5rem; border-radius: 8px; cursor: pointer; font: inherit; font-size: 0.9375rem; font-weight: 600;
+  background: var(--w-raised); border: 1px solid var(--w-line-2); color: var(--w-ink); transition: background 0.15s ease, border-color 0.15s ease;
+}
+.wsp-chip:hover { border-color: var(--w-accent); }
+.wsp-chip[aria-pressed="true"] { background: var(--w-accent); border-color: var(--w-accent); color: var(--w-accent-ink); }
+.wsp-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.9rem; font-size: 0.8125rem; color: var(--w-ink-3); }
+.wsp-count span { margin-right: auto; }
+.wsp-regions { list-style: none; display: grid; gap: 0.35rem; margin-top: 0.8rem; }
+.wsp-regions li { display: flex; justify-content: space-between; padding: 0.45rem 0.7rem; border-radius: 8px; background: var(--w-sunk); font-size: 0.875rem; }
+
+.wsp-start-row { margin-top: 1.25rem; }
+.wsp-start { width: 100%; }
+.wsp-start-note { margin-top: 0.6rem; font-size: 0.8125rem; line-height: 1.5; text-align: center; color: var(--w-ink-3); }
+
+/* while reading: what is being read */
+.wsp-reading-of {
+  display: flex; align-items: center; gap: 0.6rem; width: fit-content; max-width: 100%; padding: 0.45rem 0.85rem;
+  border-radius: 999px; border: 1px solid var(--w-line-2); background: var(--w-raised); font-size: 0.8125rem; color: var(--w-ink-2);
+}
+.wsp-reading-of strong { color: var(--w-ink); font-weight: 600; }
+.wsp-reading-dot { flex: none; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--w-accent); }
+
+.wsp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.wsp-error { background: #fdf4f0; border-color: #ebc6b8; color: #6d2418; }
+.wsp-error .wsp-actions { margin-top: 1rem; }
+
+/* ── While reading: a page of its own. The photo with what is read marked on
+   it; beside it where the reading is, the three steps, and a way to stop. ── */
+.wsp .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wsp-process { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(22rem, 0.9fr); gap: 1.5rem; align-items: start; animation: wsp-rise 0.4s ease both; scroll-margin-top: 1rem; }
+.tj-ws-scroll .wsp-process { scroll-margin-top: calc(var(--site-header-h, 4.5rem) + 1rem); }
+.wsp-process-media { min-width: 0; padding: 1rem; border-radius: var(--w-r); background: var(--w-raised); border: 1px solid var(--w-line); box-shadow: var(--w-shadow); }
+.wsp-process-media .wsp-pic img { max-height: calc(100svh - 17rem); }
+.wsp-process-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 1.25rem; margin: 0.9rem 0.15rem 0; }
+.wsp-process-meta dt { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--w-ink-3); }
+:lang(ta) .wsp-process-meta dt { letter-spacing: 0; text-transform: none; font-size: 0.75rem; }
+.wsp-process-meta dd { margin: 0.1rem 0 0; font-size: 0.875rem; color: var(--w-ink); overflow-wrap: anywhere; }
+.wsp-process-panel { min-width: 0; padding: 1.75rem 1.75rem 1.5rem; border-radius: var(--w-r); background: var(--w-raised); border: 1px solid var(--w-line); box-shadow: var(--w-shadow); }
+.wsp-process-kicker { display: inline-flex; align-items: center; gap: 0.55rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--w-accent); }
+:lang(ta) .wsp-process-kicker { letter-spacing: 0; text-transform: none; font-size: 0.8125rem; }
+.wsp-live { flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--w-accent); animation: wsp-live 1.6s ease-out infinite; }
+@keyframes wsp-live { 0% { box-shadow: 0 0 0 0 rgba(140, 90, 23, 0.45); } 70%, 100% { box-shadow: 0 0 0 9px rgba(140, 90, 23, 0); } }
+.wsp-process-panel h2 { margin-top: 0.45rem; font-family: var(--font-display); font-size: clamp(1.6rem, 2.4vw, 2.05rem); font-weight: 600; line-height: 1.12; color: var(--w-ink); }
+:lang(ta) .wsp-process-panel h2 { font-family: 'Noto Serif Tamil', serif; font-size: clamp(1.25rem, 1.9vw, 1.55rem); line-height: 1.4; }
+.wsp-process-lede { margin-top: 0.6rem; font-size: 0.9375rem; line-height: 1.6; color: var(--w-ink-2); }
+.wsp-meter { position: relative; height: 6px; margin-top: 1.4rem; border-radius: 999px; background: var(--w-sunk); overflow: hidden; }
+.wsp-meter > span {
+  position: absolute; inset: 0; transform-origin: left center; border-radius: inherit; overflow: hidden;
+  background: linear-gradient(90deg, var(--w-gold), var(--w-accent)); transition: transform 0.5s ease;
+}
+.wsp-meter > span::after {
+  content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 250, 235, 0.55), transparent);
+  transform: translateX(-100%); animation: wsp-sheen 1.8s ease-in-out infinite;
+}
+@keyframes wsp-sheen { to { transform: translateX(100%); } }
+.wsp-meter-row { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.55rem; font-size: 0.8125rem; color: var(--w-ink-3); }
+.wsp-clock { font-variant-numeric: tabular-nums; }
+.wsp-stepper { list-style: none; display: grid; margin: 1.4rem 0 0; padding: 0; border: 1px solid var(--w-line); border-radius: 12px; overflow: hidden; }
+.wsp-stepper li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.9rem; padding: 0.9rem 1rem; background: var(--w-raised); transition: background 0.3s ease; }
+.wsp-stepper li + li { border-top: 1px solid var(--w-line); }
+.wsp-stepper li.is-now { background: var(--w-raised-hi); }
+.wsp-stepper-mark {
+  display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
+  border: 1.5px solid var(--w-line-2); background: var(--w-raised); font-size: 0.8125rem; font-weight: 700; color: var(--w-ink-3);
+}
+.is-done .wsp-stepper-mark { background: var(--w-accent); border-color: var(--w-accent); }
+.is-done .wsp-stepper-mark svg { width: 0.95rem; height: 0.95rem; fill: none; stroke: var(--w-accent-ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.is-now .wsp-stepper-mark { border-color: rgba(140, 90, 23, 0.4); }
+.wsp-stepper-mark .wsp-spin { width: 1rem; height: 1rem; }
+.wsp-stepper-text strong { display: block; font-size: 0.9375rem; font-weight: 600; line-height: 1.35; color: var(--w-ink); }
+.is-next .wsp-stepper-text strong { color: var(--w-ink-3); }
+.wsp-stepper-text > span { display: block; margin-top: 0.15rem; font-size: 0.8125rem; line-height: 1.5; color: var(--w-ink-3); }
+.wsp-stepper-state { padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; color: var(--w-ink-3); background: var(--w-sunk); }
+.is-done .wsp-stepper-state { color: var(--w-ok); background: rgba(63, 125, 82, 0.1); }
+.is-now .wsp-stepper-state { color: var(--w-accent); background: var(--w-accent-soft); }
+.wsp-process-foot {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.75rem;
+  margin-top: 1.25rem; padding-top: 1.1rem; border-top: 1px solid var(--w-line); font-size: 0.8125rem; line-height: 1.5; color: var(--w-ink-3);
+}
+.wsp-process-foot svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: var(--w-ink-3); stroke-width: 1.4; stroke-linecap: round; }
+
+/* ── The camera ── */
+.wsp-btn-icon { flex: none; width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.wsp-drop-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 0.9rem; }
+.wsp-drop-actions .wsp-btn { min-width: 11rem; }
+.wsp-file-actions { display: inline-flex; flex-wrap: wrap; gap: 0.3rem 1rem; }
+.wsp-cam { width: min(52rem, 100%); padding: 1.35rem; }
+.wsp-cam .wsp-dialog-head { margin-bottom: 1rem; }
+.wsp-dialog-status span.is-live { background: #c0392b; animation: wsp-live-red 1.6s ease-out infinite; }
+@keyframes wsp-live-red { 0% { box-shadow: 0 0 0 0 rgba(192, 57, 43, 0.45); } 70%, 100% { box-shadow: 0 0 0 7px rgba(192, 57, 43, 0); } }
+.wsp-cam-view { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 10; max-height: 62svh; width: 100%; border-radius: 12px; overflow: hidden; background: #1b1510; }
+.wsp-cam-view video { width: 100%; height: 100%; object-fit: contain; background: #1b1510; }
+.wsp-cam-view:not(.is-live) video { visibility: hidden; }
+.wsp-cam-view.is-flash::after { content: ''; position: absolute; inset: 0; background: #fff; animation: wsp-flash 0.35s ease-out both; }
+@keyframes wsp-flash { from { opacity: 0.85; } to { opacity: 0; } }
+.wsp-cam-frame { position: absolute; inset: 9% 7%; pointer-events: none; }
+.wsp-cam-frame i { position: absolute; width: 1.75rem; height: 1.75rem; border: 2px solid rgba(255, 244, 220, 0.9); }
+.wsp-cam-frame i:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 6px; }
+.wsp-cam-frame i:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 6px; }
+.wsp-cam-frame i:nth-child(3) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 6px; }
+.wsp-cam-frame i:nth-child(4) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 6px; }
+.wsp-cam-spin { position: absolute; width: 1.75rem; height: 1.75rem; border-color: rgba(255, 244, 220, 0.25); border-top-color: #f3d48d; }
+.wsp-cam-problem { position: absolute; inset: auto 1.25rem; max-width: 30rem; margin: 0 auto; padding: 1rem 1.1rem; border-radius: 10px; text-align: center; font-size: 0.875rem; line-height: 1.55; color: #fbf1df; background: rgba(255, 244, 220, 0.08); border: 1px solid rgba(255, 244, 220, 0.18); }
+.wsp-cam-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.25rem; margin-top: 1rem; }
+.wsp-cam-tip { flex: 1 1 16rem; font-size: 0.8125rem; line-height: 1.5; color: var(--w-ink-3); }
+.wsp-cam-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.wsp-shutter { min-width: 9.5rem; }
+.wsp-shutter-dot { width: 0.85rem; height: 0.85rem; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 2px var(--w-accent), 0 0 0 3.5px currentColor; }
+.wsp-shutter:disabled .wsp-shutter-dot { box-shadow: none; opacity: 0.5; }
+
+/* before the camera: how to photograph the stone, then Open camera */
+.wsp-guide { width: min(46rem, 100%); }
+.wsp-dialog-status span.is-tip { background: var(--w-accent); }
+.wsp-guide-body { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.wsp-guide-figure { margin: 0; padding: 0.9rem 0.9rem 0.75rem; border-radius: 12px; background: var(--w-raised-2); border: 1px solid var(--w-line); }
+.wsp-guide-art { display: block; width: 100%; height: auto; overflow: visible; }
+.wsp-guide-art .stone { fill: #dcc29b; stroke: rgba(96, 64, 32, 0.35); stroke-width: 1; }
+.wsp-guide-art .letters { fill: none; stroke: #6e4a26; stroke-width: 5; stroke-linecap: round; }
+.wsp-guide-art .frame path { fill: none; stroke: var(--w-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.wsp-guide-art .sun circle { fill: #e9b949; }
+.wsp-guide-art .sun path { fill: none; stroke: #c9962e; stroke-width: 2; stroke-linecap: round; }
+.wsp-guide-figure figcaption { margin-top: 0.6rem; text-align: center; font-size: 0.8125rem; font-weight: 600; color: var(--w-ink-2); }
+.wsp-guide-tips { list-style: none; display: grid; gap: 0.95rem; }
+.wsp-guide-tips li { display: flex; align-items: flex-start; gap: 0.8rem; }
+.wsp-guide-tips svg {
+  flex: none; width: 2.25rem; height: 2.25rem; padding: 0.45rem; border-radius: 50%; background: var(--w-accent-soft);
+  fill: none; stroke: var(--w-accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+}
+.wsp-guide-tips strong { display: block; font-size: 0.9375rem; font-weight: 600; line-height: 1.35; color: var(--w-ink); }
+.wsp-guide-tips span { display: block; margin-top: 0.15rem; font-size: 0.8438rem; line-height: 1.55; color: var(--w-ink-2); }
+.wsp-guide-note {
+  display: flex; align-items: flex-start; gap: 0.55rem; margin-top: 1.35rem; padding: 0.75rem 0.9rem; border-radius: 10px;
+  font-size: 0.8438rem; line-height: 1.55; color: #563f1e; background: #f7e9cf; border: 1px solid #e2c99c;
+}
+.wsp-guide-note svg { flex: none; width: 1.1rem; height: 1.1rem; margin-top: 0.1rem; fill: none; stroke: var(--w-accent); stroke-width: 1.5; stroke-linecap: round; }
+.wsp-guide-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.25rem; }
+.wsp-guide-go { min-width: 13rem; }
+
+/* ── The dialog after the upload: three ways, then the reason ── */
+.wsp-dialog-layer {
+  position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; overflow-y: auto; overscroll-behavior: contain;
+  padding: calc(var(--site-header-h, 0px) + 1.25rem) 1.25rem 1.25rem;
+  background: rgba(42, 33, 25, 0.42); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  animation: wsp-fade 0.25s ease both;
+}
+.wsp-dialog {
+  width: min(60rem, 100%); padding: 1.75rem; border-radius: 18px;
+  background: var(--w-raised); border: 1px solid var(--w-line); box-shadow: 0 40px 90px -30px rgba(42, 28, 12, 0.5);
+  animation: wsp-pop 0.34s cubic-bezier(.2, .8, .2, 1) both;
+}
+.wsp-dialog-layer.is-leaving { animation: wsp-fade-out 0.26s ease both; }
+.wsp-dialog-layer.is-leaving .wsp-dialog { animation: wsp-pop-out 0.26s ease both; }
+@keyframes wsp-fade { from { opacity: 0; } }
+@keyframes wsp-fade-out { to { opacity: 0; } }
+@keyframes wsp-pop { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+@keyframes wsp-pop-out { to { opacity: 0; transform: translateY(8px) scale(0.985); } }
+.wsp-dialog-head { position: relative; margin-bottom: 1.35rem; padding-right: 2.75rem; }
+.wsp-dialog-status { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; color: var(--w-ink-2); }
+.wsp-dialog-status span { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--w-ok); }
+.wsp-dialog h2 { margin-top: 0.35rem; font-family: var(--font-display); font-size: clamp(1.6rem, 2.4vw, 2rem); font-weight: 600; line-height: 1.15; color: var(--w-ink); }
+:lang(ta) .wsp-dialog h2 { font-size: clamp(1.35rem, 2vw, 1.7rem); line-height: 1.35; }
+.wsp-dialog-x {
+  position: absolute; top: -0.35rem; right: -0.35rem; display: grid; place-items: center; width: 2.25rem; height: 2.25rem;
+  border-radius: 8px; border: 1px solid var(--w-line-2); background: var(--w-raised); color: var(--w-ink-2); cursor: pointer;
+}
+.wsp-dialog-x:hover { color: var(--w-ink); border-color: var(--w-ink-3); }
+.wsp-dialog-x svg { width: 1rem; height: 1rem; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.wsp-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.875rem; }
+.wsp-option {
+  display: flex; flex-direction: column; align-items: stretch; gap: 0.45rem; padding: 1.1rem 1.15rem 1rem; text-align: left; cursor: pointer;
+  border-radius: 12px; background: var(--w-raised); border: 1px solid var(--w-line-2);
+  color: var(--w-ink); font: inherit; transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+@media (hover: hover) {
+  .wsp-option:hover:not(:disabled) { border-color: var(--w-accent); box-shadow: 0 6px 18px -10px rgba(72, 50, 24, 0.35); }
+}
+.wsp-option.is-current { border-color: rgba(128, 80, 26, 0.55); background: var(--w-raised-hi); }
+.wsp-option.is-picked { border-color: var(--w-accent); background: #f7e8cf; }
+.wsp-option:disabled { opacity: 0.5; cursor: not-allowed; }
+.wsp-option-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 1.75rem; margin-bottom: 0.2rem; }
+.wsp-option strong { font-size: 1.0625rem; font-weight: 600; line-height: 1.3; }
+.wsp-option-what { font-size: 0.875rem; line-height: 1.5; color: var(--w-ink-2); }
+.wsp-option-points { list-style: none; display: grid; gap: 0.3rem; margin: 0.2rem 0 0.4rem; }
+.wsp-option-points li { position: relative; padding-left: 1.1rem; font-size: 0.8125rem; line-height: 1.45; color: var(--w-ink-2); }
+.wsp-option-points li::before { content: ''; position: absolute; left: 0.1rem; top: 0.5em; width: 0.4rem; height: 0.4rem; border-radius: 50%; border: 1.5px solid var(--w-accent); }
+.wsp-option-cta { margin-top: auto; padding-top: 0.75rem; border-top: 1px solid var(--w-line); font-size: 0.8125rem; font-weight: 600; color: var(--w-accent); }
+.wsp-option:disabled .wsp-option-cta { color: var(--w-ink-3); }
+.wsp-badge { padding: 0.15rem 0.5rem; border-radius: 6px; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.03em; color: var(--w-accent-ink); background: var(--w-accent); white-space: nowrap; }
+
+/* the reason, under the three ways */
+.wsp-why {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1.25rem; margin-top: 1.25rem;
+  padding: 1.1rem 1.25rem; border-radius: 12px; background: var(--w-raised-2); border: 1px solid var(--w-line);
+}
+.wsp-why h3 { margin-bottom: 0.25rem; font-size: 0.9375rem; font-weight: 600; line-height: 1.4; color: var(--w-ink); }
+.wsp-why p { font-size: 0.8438rem; line-height: 1.6; color: var(--w-ink-2); }
+.wsp-why-art { width: 150px; height: 57px; overflow: visible; }
+.wsp-why-art line { stroke-linecap: round; }
+.wsp-why-art .wall { stroke: rgba(140, 90, 23, 0.28); stroke-width: 2.6; stroke-dasharray: 1.5 4.5; }
+.wsp-why-art .seen { stroke: rgba(140, 90, 23, 0.55); stroke-width: 2.6; stroke-dasharray: 3 3; }
+.wsp-why-art .seen.is-picked { stroke: var(--w-accent); stroke-width: 3.2; stroke-dasharray: none; }
+.wsp-why-art rect { fill: rgba(184, 137, 47, 0.07); stroke: var(--w-accent); stroke-width: 1.3; stroke-dasharray: 4 3; }
+
+/* ── 3 · The result (ReadingParts.jsx): one card. What was read and what
+   next; the Tamil beside the English; then the notes and each line. ── */
+.wsp-result {
+  container: result / inline-size;
+  border-radius: var(--w-r); background: var(--w-raised); border: 1px solid var(--w-line); box-shadow: var(--w-shadow);
+  overflow: hidden; animation: wsp-rise 0.5s ease both;
+}
+@keyframes wsp-rise { from { opacity: 0; transform: translateY(10px); } }
+.wsp-result-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.9rem 1.25rem;
+  padding: 1.1rem 1.5rem; border-bottom: 1px solid var(--w-line); background: var(--w-raised-2);
+}
+.wsp-result-scope { display: flex; align-items: center; gap: 0.45rem; font-size: 0.8125rem; color: var(--w-ink-3); }
+.wsp-result-scope strong { color: var(--w-ink-2); font-weight: 600; }
+.wsp-result-tick { display: grid; place-items: center; width: 1.05rem; height: 1.05rem; border-radius: 50%; background: var(--w-ok); }
+.wsp-result-tick svg { width: 0.7rem; height: 0.7rem; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.wsp-result-head h2 { margin-top: 0.15rem; font-family: var(--font-display); font-size: 1.6rem; font-weight: 600; line-height: 1.15; color: var(--w-ink); }
+:lang(ta) .wsp-result-head h2 { font-size: 1.35rem; line-height: 1.35; }
+.wsp-result-head .wsp-btn { min-height: 2.5rem; padding: 0 1rem; font-size: 0.875rem; }
+
+/* the Tamil and the English: side by side where there is room */
+.wsp-result-main { display: grid; grid-template-columns: minmax(0, 1fr); }
+.wsp-pane { min-width: 0; padding: 1.35rem 1.5rem 1.5rem; }
+.wsp-pane + .wsp-pane { border-top: 1px solid var(--w-line); }
+.wsp-pane--en { background: var(--w-raised-hi); }
+@container result (min-width: 38rem) {
+  .wsp-result-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .wsp-pane + .wsp-pane { border-top: 0; border-left: 1px solid var(--w-line); }
+}
+.wsp-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.65rem; }
+.wsp-pane-head h3, .wsp-pane-head h4 { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--w-ink-3); }
+:lang(ta) .wsp-pane-head h3, :lang(ta) .wsp-result-body h3 { font-size: 0.8125rem; font-weight: 600; }
+.wsp-pane-sub { margin-top: 1.25rem; padding-top: 1.1rem; border-top: 1px dashed var(--w-line-2); }
+/* Tamil letters stand taller than Latin ones at the same size: set a little smaller so the two read as one size */
+.wsp-ta-carved { font-family: 'Noto Serif Tamil', serif; font-weight: 500; font-size: clamp(1.125rem, 1.3vw, 1.25rem); line-height: 1.8; color: var(--w-ink); overflow-wrap: anywhere; }
+.wsp-ta-modern { font-family: 'Noto Sans Tamil', 'Noto Sans', sans-serif; font-size: 1rem; line-height: 1.8; color: var(--w-ink-2); overflow-wrap: anywhere; }
+.wsp-en { font-family: var(--font-serif); font-weight: 400; font-size: 1.0625rem; line-height: 1.75; color: var(--w-ink); }
+.wsp-unavailable p { font-size: 0.875rem; color: var(--w-ink-2); margin-bottom: 0.75rem; }
+.reveal-ch { display: inline; animation: wsp-letter 0.6s var(--d, 0ms) ease both; }
+@keyframes wsp-letter { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }
+.reveal-all { animation: wsp-rise 0.8s ease both; }
+
+.wsp-copy {
+  display: inline-flex; align-items: center; gap: 0.35rem; flex: none; padding: 0.25rem 0.6rem; border-radius: 7px; cursor: pointer;
+  border: 1px solid var(--w-line-2); background: var(--w-raised); color: var(--w-ink-2); font: inherit; font-size: 0.75rem; font-weight: 600;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.wsp-copy:hover { color: var(--w-ink); border-color: var(--w-ink-3); }
+.wsp-copy svg { width: 0.85rem; height: 0.85rem; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.wsp-copy.is-done { color: var(--w-ok); border-color: rgba(63, 125, 82, 0.45); }
+
+.wsp-result-body { display: grid; gap: 1.5rem; padding: 1.35rem 1.5rem 1.5rem; border-top: 1px solid var(--w-line); }
+.wsp-result-body h3 { margin-bottom: 0.6rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--w-ink-3); }
+.wsp-context {
+  display: flex; align-items: flex-start; gap: 0.65rem; padding: 0.75rem 0.9rem;
+  border-radius: 10px; font-size: 0.8438rem; line-height: 1.6; color: #563f1e;
+  background: #f7e9cf; border: 1px solid #e2c99c;
+}
+.wsp-context svg { flex: none; width: 1.15rem; height: 1.15rem; margin-top: 0.1rem; fill: none; stroke: var(--w-accent); stroke-width: 1.5; stroke-linecap: round; }
+.wsp-about p { font-size: 0.9375rem; line-height: 1.7; color: var(--w-ink-2); }
+
+/* line by line: a table where there is room, rows of their own where not */
+.wsp-lines { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--w-line); border-radius: 10px; overflow: hidden; font-size: 0.9063rem; }
+.wsp-lines thead th {
+  padding: 0.55rem 0.85rem; text-align: left; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--w-ink-3); background: var(--w-raised-2); border-bottom: 1px solid var(--w-line);
+}
+.wsp-lines tbody th, .wsp-lines td { padding: 0.75rem 0.85rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--w-line); }
+.wsp-lines tbody tr:last-child > * { border-bottom: 0; }
+.wsp-lines thead th:first-child, .wsp-lines tbody th { width: 3.5rem; }
+.wsp-lines tbody th span {
+  display: inline-grid; place-items: center; min-width: 1.6rem; height: 1.6rem; padding: 0 0.3rem; border-radius: 6px;
+  background: var(--w-accent-soft); color: var(--w-accent); font-size: 0.8125rem; font-weight: 700;
+}
+.wsp-lines td:nth-child(2) { width: 50%; }
+.wsp-lines.is-ta-only td:nth-child(2) { width: auto; }
+.wsp-lines-ta { display: block; font-family: 'Noto Serif Tamil', serif; font-size: 1rem; line-height: 1.7; color: var(--w-ink); overflow-wrap: anywhere; }
+.wsp-lines-mod { display: block; margin-top: 0.2rem; font-family: 'Noto Sans Tamil', 'Noto Sans', sans-serif; font-size: 0.875rem; line-height: 1.65; color: var(--w-ink-3); overflow-wrap: anywhere; }
+.wsp-lines-en { line-height: 1.6; color: var(--w-ink-2); }
+@container result (max-width: 34rem) {
+  .wsp-lines, .wsp-lines tbody, .wsp-lines tr, .wsp-lines tbody th, .wsp-lines td { display: block; width: auto !important; }
+  .wsp-lines thead { display: none; }
+  .wsp-lines tr { padding: 0.75rem 0.85rem; border-bottom: 1px solid var(--w-line); }
+  .wsp-lines tbody tr:last-child { border-bottom: 0; }
+  .wsp-lines tbody th, .wsp-lines td { padding: 0; border: 0; }
+  .wsp-lines tbody th { margin-bottom: 0.35rem; }
+  .wsp-lines-en { margin-top: 0.35rem; }
+}
+
+.wsp-result-foot {
+  display: flex; align-items: flex-start; gap: 0.55rem; padding: 0.85rem 1.5rem;
+  border-top: 1px solid var(--w-line); background: var(--w-raised-2); font-size: 0.8125rem; line-height: 1.5; color: var(--w-ink-3);
+}
+.wsp-result-foot svg { flex: none; width: 1rem; height: 1rem; margin-top: 0.1rem; fill: none; stroke: var(--w-ink-3); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+
+/* ── Your readings, under the upload area: one row each, opening in place ── */
+.wsp-history { padding-top: 0.25rem; }
+.wsp-history-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 1rem;
+  padding-bottom: 0.7rem; border-bottom: 1px solid var(--w-ground-line);
+}
+.wsp-history-head h2 { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--w-ground-accent); }
+:lang(ta) .wsp-history-head h2 { text-transform: none; letter-spacing: 0.02em; font-size: 0.8125rem; }
+.wsp-history-head p { font-size: 0.8125rem; color: var(--w-ground-ink-2); }
+.wsp-history-day { margin-top: 1rem; }
+.wsp-history-day h3 { margin-bottom: 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--w-ground-ink-2); }
+.wsp-history-list { list-style: none; display: grid; gap: 0.5rem; }
+.wsp-entry { border-radius: 12px; background: var(--w-raised); border: 1px solid var(--w-line); box-shadow: var(--w-shadow); }
+.wsp-entry > summary {
+  list-style: none; display: grid; grid-template-columns: 4.75rem minmax(0, 1fr) auto; align-items: baseline; gap: 0.2rem 1rem;
+  padding: 0.8rem 1rem; border-radius: 12px; cursor: pointer; transition: background 0.15s ease;
+}
+.wsp-entry > summary::-webkit-details-marker { display: none; }
+.wsp-entry > summary:hover { background: var(--w-raised-hi); }
+.wsp-entry-time { font-size: 0.8125rem; color: var(--w-ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wsp-entry-text { display: grid; gap: 0.1rem; min-width: 0; }
+.wsp-entry-ta, .wsp-entry-en { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wsp-entry-ta { font-family: 'Noto Serif Tamil', serif; font-size: 0.9375rem; line-height: 1.6; color: var(--w-ink); }
+.wsp-entry-en { font-size: 0.8125rem; color: var(--w-ink-2); }
+.wsp-entry-side { grid-column: 3; display: flex; align-items: center; gap: 0.6rem; max-width: 12rem; font-size: 0.75rem; color: var(--w-ink-3); }
+.wsp-entry-file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wsp-entry-chev {
+  flex: none; width: 0.95rem; height: 0.95rem; align-self: center;
+  fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.18s ease;
+}
+/* open: the row keeps its time and file; the text below says the rest */
+.wsp-entry[open] > summary { border-radius: 12px 12px 0 0; border-bottom: 1px solid var(--w-line); }
+.wsp-entry[open] .wsp-entry-text { display: none; }
+.wsp-entry[open] .wsp-entry-chev { transform: rotate(180deg); }
+.wsp-entry-body { display: grid; gap: 1rem; padding: 1rem 1rem 1.15rem; }
+.wsp-entry-body section + section { padding-top: 1rem; border-top: 1px dashed var(--w-line-2); }
+.wsp-entry-body .wsp-ta-carved { font-size: 1.0625rem; }
+.wsp-history-more { display: flex; justify-content: center; margin-top: 1rem; }
+.wsp-history-error { margin-top: 0.9rem; font-size: 0.875rem; color: var(--w-ground-ink-2); }
+.wsp-history-skel { list-style: none; display: grid; gap: 0.5rem; margin-top: 1rem; }
+.wsp-history-skel li { height: 3.75rem; border-radius: 12px; background: var(--w-raised); opacity: 0.7; animation: wsp-wait 1.4s ease-in-out infinite; }
+@keyframes wsp-wait { 50% { opacity: 0.4; } }
+
+/* ── Sizes ── */
+@media (min-width: 961px) {
+  .wsp-stage { position: sticky; top: 1rem; }
+  .tj-ws-scroll .wsp-stage { top: calc(var(--site-header-h, 4.5rem) + 1rem); }
+}
+@media (max-width: 1180px) and (min-width: 961px) {
+  .wsp-desk.is-done { grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr); gap: 1.25rem; }
+}
+@media (max-width: 960px) {
+  .wsp { padding: 1.25rem 1rem 2.5rem; }
+  .wsp-desk, .wsp-desk.is-done { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .wsp-pic img { max-height: 60svh; }
+  /* with a result, the photo steps back so the reading is near the top */
+  .wsp-desk.is-done .wsp-pic img { max-height: 34svh; min-height: 8rem; }
+  .wsp-upload { margin-top: 1rem; }
+  .wsp-process { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .wsp-process-panel { padding: 1.25rem 1.15rem 1.1rem; }
+  .wsp-process-media { padding: 0.6rem; }
+  .wsp-process-media .wsp-pic img { max-height: 28svh; min-height: 7rem; }
+  .wsp-options { grid-template-columns: minmax(0, 1fr); gap: 0.65rem; }
+  .wsp-option { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.9rem; row-gap: 0.3rem; padding: 0.95rem 1rem; }
+  /* the icon sits in its own column; the badge goes above the title */
+  .wsp-option-top { display: contents; }
+  .wsp-option .wsp-mode-icon { grid-column: 1; grid-row: 1 / span 5; margin-top: 0.15rem; }
+  .wsp-option > :not(.wsp-option-top), .wsp-option .wsp-badge { grid-column: 2; }
+  .wsp-option .wsp-badge { justify-self: start; margin-bottom: 0.1rem; }
+  .wsp-option-cta { display: none; }
+  .wsp-option-points { margin: 0.1rem 0 0; }
+  .wsp-dialog { padding: 1.35rem 1.15rem 1.15rem; }
+}
+@media (max-width: 640px) {
+  .wsp-head { gap: 0.85rem; margin-bottom: 1.25rem; padding-bottom: 1rem; }
+  .wsp-titles { order: 2; flex-basis: 100%; }
+  .wsp-steps { order: 3; }
+  .wsp-back { order: 1; }
+  .wsp-steps li + li::before { width: 1rem; margin: 0 0.45rem; }
+  .wsp-steps li:not(.is-now) { font-size: 0; gap: 0; } /* numbers only; the current step is named */
+  .wsp-steps li:not(.is-now) span { font-size: 0.75rem; }
+  .wsp-drop { padding: 2.25rem 1.25rem 2rem; }
+  .wsp-tips { grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
+  .wsp-stage { padding: 0.6rem; }
+  .wsp-card { padding: 1.1rem 1rem; }
+  .wsp-dialog-layer { padding: calc(var(--site-header-h, 0px) + 0.75rem) 0.75rem 0.75rem; place-items: start center; }
+  .wsp-why { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; padding: 0.95rem 1rem; }
+  .wsp-why-art { width: 110px; height: 42px; }
+  .wsp-result-head, .wsp-pane, .wsp-result-body { padding-left: 1rem; padding-right: 1rem; }
+  .wsp-result-foot { padding-left: 1rem; padding-right: 1rem; }
+  .wsp-result-head .wsp-actions { width: 100%; }
+  .wsp-result-head .wsp-btn { flex: 1 1 0; }
+  .wsp-drop-actions { flex-direction: column; align-items: stretch; width: 100%; max-width: 20rem; }
+  .wsp-stepper li { grid-template-columns: auto minmax(0, 1fr); padding: 0.8rem 0.85rem; gap: 0.75rem; }
+  .wsp-stepper-state { grid-column: 2; justify-self: start; margin-top: -0.25rem; }
+  .wsp-process-foot { grid-template-columns: auto minmax(0, 1fr); }
+  .wsp-process-foot .wsp-btn { grid-column: 1 / -1; width: 100%; }
+  .wsp-cam { padding: 1rem; }
+  .wsp-cam-view { aspect-ratio: 3 / 4; max-height: 56svh; }
+  .wsp-cam-actions, .wsp-cam-actions .wsp-btn { width: 100%; }
+  /* the guide on a phone: the tips, the note, and the two buttons under the thumb */
+  .wsp-guide-body { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .wsp-guide-figure { display: none; }
+  .wsp-guide-tips { gap: 0.8rem; }
+  .wsp-guide-tips svg { width: 2rem; height: 2rem; padding: 0.4rem; }
+  .wsp-guide-note { margin-top: 1rem; }
+  /* the two buttons stay under the thumb while the tips scroll */
+  .wsp-guide-actions {
+    /* (Chrome sticks inside the layer's 0.75rem padding) */
+    position: sticky; bottom: -0.75rem; flex-direction: column-reverse; gap: 0.5rem;
+    margin: 1rem -1.15rem -1.15rem; padding: 0.85rem 1.15rem 1.15rem; border-radius: 0 0 18px 18px;
+    background: var(--w-raised); box-shadow: 0 -10px 18px -14px rgba(60, 40, 18, 0.45);
+  }
+  .wsp-guide-actions .wsp-btn { width: 100%; }
+  /* a saved reading: time and file over the text */
+  .wsp-entry > summary { grid-template-columns: minmax(0, 1fr) auto; }
+  .wsp-entry-time { grid-row: 1; }
+  .wsp-entry-side { grid-column: 2; grid-row: 1; }
+  .wsp-entry-text { grid-column: 1 / -1; grid-row: 2; }
+}
+/* tall phones have room for the picture of a good photo */
+@media (max-width: 640px) and (min-height: 920px) {
+  .wsp-guide-figure { display: flex; align-items: center; gap: 0.9rem; padding: 0.6rem 0.8rem; }
+  .wsp-guide-art { width: 7.5rem; flex: none; }
+  .wsp-guide-figure figcaption { margin: 0; text-align: left; }
+}
+@media (min-width: 641px) and (max-width: 960px) {
+  .wsp-guide-body { grid-template-columns: 12rem minmax(0, 1fr); gap: 1.25rem; }
+}
+/* Tamil runs longer */
+:lang(ta) .wsp-seg button { font-size: 0.75rem; }
+:lang(ta) .wsp-label { text-transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .wsp-pic-busy::after, .wsp-pic.is-phase-0 .wsp-line.is-on polygon, .wsp-read, .wsp-spin, .wsp-dialog-layer, .wsp-dialog, .wsp-result, .reveal-ch, .reveal-all, .wsp-process, .wsp-live, .wsp-meter > span::after, .wsp-cam-view::after, .wsp-history-skel li { animation: none !important; }
+  .wsp-entry-chev { transition: none; }
+}

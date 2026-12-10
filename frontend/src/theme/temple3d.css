@@ -1,0 +1,577 @@
+/* 3D introduction on the home page. The canvas is sticky behind the
+   chapter sections; sections let pointer events through to the scene and
+   only their cards are interactive. --tj-r (0 → 5) is the smoothed rail,
+   written on <html> every frame by TempleJourney. */
+
+.tj {
+  position: relative; background: #1a1410; overflow: clip;
+  --rise: clamp(0, (var(--tj-r, 0) - 0.08) / 0.34, 1);     /* sky → gopuram */
+  --split: clamp(0, (var(--tj-r, 0) - 0.46) / 0.34, 1);    /* title flies apart */
+}
+/* Until the scene has drawn, the stage is a painted sky (the camera starts
+   looking up into it), so the page is whole at once; the scene fades in over it. */
+.tj-stage {
+  position: sticky; top: 0; height: 100vh; height: 100svh;
+  margin-bottom: -100vh; margin-bottom: -100svh;
+  z-index: 0;
+  background:
+    radial-gradient(120% 70% at 30% 85%, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 60%),
+    radial-gradient(90% 50% at 75% 30%, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0) 65%),
+    linear-gradient(180deg, #3a66a5 0%, #5581be 45%, #8eadd9 80%, #bccde7 100%);
+}
+.tj-stage canvas { display: block; opacity: 0; transition: opacity 0.9s ease; }
+.tj-stage.is-ready canvas { opacity: 1; }
+.tj .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.tj-chapter { position: relative; z-index: 1; height: 220vh; pointer-events: none; }
+.tj-chapter--arrival { height: 260vh; }
+.tj-chapter--threshold { height: 230vh; }
+
+.tj-sticky {
+  position: sticky; top: 0; height: 100vh; height: 100svh;
+  display: flex; align-items: flex-end; justify-content: flex-start;
+  padding: 0 max(1.5rem, calc((100% - 1280px) / 2 + 1.5rem)) 2.5rem;
+}
+.tj-sticky--hero { align-items: center; justify-content: center; padding-bottom: 0; }
+.tj-sticky--center { align-items: center; justify-content: center; padding-bottom: 0; }
+.tj-sticky > * { pointer-events: auto; }
+
+/* ── Arrival: title in the sky, split apart as the gopuram rises ──
+   Display type is Cormorant Garamond with 'Tamil Display' (tokens.css) for
+   Tamil, white with a carved, warm under-edge so it reads against sky and stone. */
+.tj { --display: var(--font-display); }
+.tj-hero {
+  max-width: 72rem; text-align: center; color: #fff;
+  transform: translateY(calc(var(--rise) * -30vh));
+  pointer-events: none;
+}
+.tj-kicker {
+  font-family: 'Noto Serif Tamil', serif; font-size: clamp(0.8rem, 1.05vw, 0.95rem); font-weight: 600;
+  letter-spacing: 0.06em; color: #fff3dc; margin-bottom: 0.5rem;
+  text-shadow: 0 1px 2px rgba(40, 24, 12, 0.55), 0 2px 16px rgba(16, 26, 56, 0.5);
+  opacity: calc(1 - var(--split) * 3);
+}
+.tj-title {
+  margin: 0; color: #fffaf0; font-family: var(--display); font-weight: 600;
+  /* --title-max: the size at which the widest line just fits (set by SplitTitle) */
+  font-size: min(clamp(2.35rem, 8.2vw, 7.4rem), var(--title-max, 100vw)); line-height: 0.96; letter-spacing: 0.01em;
+  text-shadow:
+    0 1px 0 #efdcb4, 0 2px 0 #d5b583, 0 3px 1px rgba(120, 72, 30, 0.55),
+    0 10px 28px rgba(28, 20, 12, 0.38), 0 0 60px rgba(255, 236, 200, 0.25);
+}
+.tj-title-line { display: block; white-space: nowrap; }
+.tj-word {
+  display: inline-block; margin: 0 0.12em;
+  opacity: calc(1 - var(--split) * 1.15);
+  filter: blur(calc(var(--split) * 14px));
+  will-change: transform, opacity, filter;
+}
+.tj-word--l { transform: translateX(calc(var(--split) * -46vw)) scale(calc(1 + var(--split) * 1.9)); transform-origin: right center; }
+.tj-word--r { transform: translateX(calc(var(--split) * 46vw)) scale(calc(1 + var(--split) * 1.9)); transform-origin: left center; }
+.tj-title-line + .tj-title-line .tj-word--l { transform: translateX(calc(var(--split) * -52vw)) translateY(calc(var(--split) * 8vh)) scale(calc(1 + var(--split) * 2.2)); }
+.tj-title-line + .tj-title-line .tj-word--r { transform: translateX(calc(var(--split) * 52vw)) translateY(calc(var(--split) * 8vh)) scale(calc(1 + var(--split) * 2.2)); }
+
+/* Over the gateway: an italic line, a letter-spaced line and the scroll cue. */
+.tj-tagline {
+  position: absolute; left: 50%; bottom: clamp(1rem, 3vh, 2rem); transform: translateX(-50%);
+  width: min(52rem, 92vw); text-align: center; color: #fff; pointer-events: none;
+  opacity: calc(1 - var(--split) * 2.2);
+}
+.tj-lede {
+  font-family: var(--display); font-style: italic; font-weight: 500;
+  font-size: clamp(1.35rem, 2.3vw, 2.1rem); line-height: 1.2; color: #fffaf0;
+  text-shadow: 0 1px 2px rgba(40, 24, 12, 0.6), 0 4px 22px rgba(20, 12, 6, 0.55);
+}
+.tj-meta {
+  margin-top: 0.55rem; font-size: clamp(0.66rem, 0.85vw, 0.78rem); font-weight: 600;
+  letter-spacing: 0.32em; text-transform: uppercase; color: #fbe9c4;
+  text-shadow: 0 1px 8px rgba(20, 12, 6, 0.7);
+}
+.tj-scroll {
+  margin-top: 1.1rem; font-size: 0.6875rem; letter-spacing: 0.3em; text-transform: uppercase; color: #fff;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+}
+.tj-scroll::after { content: ''; display: block; width: 1px; height: 2.25rem; margin: 0.6rem auto 0; background: currentColor; animation: tj-cue 2.2s ease-in-out infinite; transform-origin: top; }
+@keyframes tj-cue { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
+.tj-skips {
+  position: absolute; right: clamp(1rem, 2.2vw, 2.25rem); bottom: 1.5rem;
+  display: flex; gap: 1.25rem; color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+  opacity: calc(1 - var(--split) * 2.5);
+}
+.tj-skips .tj-link { font-size: 0.75rem; letter-spacing: 0.06em; }
+
+.tj-link {
+  background: none; border: 0; padding: 0.25rem 0; font: inherit; font-size: 0.875rem; color: inherit;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.tj-card .tj-link { color: #fff3df; }
+
+/* ── Chapter cards ── */
+.tj-card {
+  max-width: 30rem; color: #f3ebdf;
+  background: rgba(20, 14, 10, 0.72);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  border-left: 3px solid #d9a441; padding: 1.375rem 1.625rem;
+}
+.tj-card h2 { color: #fff6e6; font-size: 1.625rem; margin: 0.25rem 0 0.625rem; }
+.tj-card p { font-size: 0.9688rem; line-height: 1.6; }
+/* A card whose sticky section ends is carried up the screen with it and would
+   pass behind the transparent header; it fades out first, by the scroll itself
+   (--tj-s, unsmoothed). 01's section ends at r 1 + 130/230 ≈ 1.565, 02's at
+   2 + 140/240 ≈ 2.583. */
+.tj-card--photo {
+  --out: clamp(0, (1.55 - var(--tj-s, 0)) / 0.07, 1);
+  opacity: var(--out); transform: translateY(calc((1 - var(--out)) * -10px));
+}
+.tj-label { font-size: 0.75rem !important; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #e8bf6a; }
+.tj-note { margin-top: 0.75rem; font-size: 0.8125rem !important; color: #cbbfae; }
+
+/* ── Chapter rail: dots on a hairline at the right edge; the current
+   chapter's name shows beside its dot, the others on hover or focus. ── */
+.tj-rail { position: fixed; right: 1.25rem; top: 50%; transform: translateY(-50%); z-index: 40; }
+.tj-rail ol { list-style: none; display: grid; gap: 0.9rem; position: relative; }
+.tj-rail li { display: flex; justify-content: flex-end; }
+.tj-rail ol::before { content: ''; position: absolute; right: 0.3rem; top: 0.4rem; bottom: 0.4rem; width: 1px; background: rgba(255, 245, 225, 0.45); }
+.tj-rail button {
+  display: flex; flex-direction: row-reverse; align-items: center; gap: 0.6rem; background: none; border: 0; padding: 0;
+  color: #fff8ec; font: inherit; font-size: 0.6875rem; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+.tj-rail-label { opacity: 0; transform: translateX(6px); transition: opacity 0.25s ease, transform 0.25s ease; white-space: nowrap; }
+.tj-rail button:hover .tj-rail-label, .tj-rail button:focus-visible .tj-rail-label, .tj-rail button[aria-current="step"] .tj-rail-label { opacity: 1; transform: none; }
+.tj-rail-dot {
+  position: relative; width: 0.625rem; height: 0.625rem; border-radius: 50%; flex-shrink: 0;
+  background: rgba(30, 20, 12, 0.35); border: 1px solid rgba(255, 245, 225, 0.85); transition: transform 0.25s ease;
+}
+.tj-rail button[aria-current="step"] .tj-rail-dot { background: #e6b44f; border-color: #f6d58a; transform: scale(1.35); box-shadow: 0 0 10px rgba(246, 213, 138, 0.8); }
+.tj-rail button:focus-visible, .tj-card :focus-visible, .tj-skips :focus-visible { outline: 2px solid #f6d58a; outline-offset: 3px; }
+
+@media (max-width: 900px) {
+  .tj-rail { display: none; }
+  .tj-sticky { padding: 0 0.75rem 0.75rem; }
+  .tj-card { max-width: none; width: 100%; padding: 1rem 1.125rem; }
+  .tj-card h2 { font-size: 1.25rem; }
+  .tj-card p { font-size: 0.875rem; }
+  .tj-skips { left: 0; right: 0; justify-content: center; bottom: auto; top: calc(var(--site-header-h, 4.25rem) + 0.6rem); }
+}
+/* phones on their side: cards stay to one side, small enough to leave the scene in view */
+@media (max-height: 560px) and (orientation: landscape) {
+  .tj-sticky { padding: 0 0.75rem 0.6rem; }
+  .tj-card { width: auto; max-width: min(30rem, 58vw); padding: 0.85rem 1rem; }
+  .tj-card h2 { font-size: 1.15rem; margin-bottom: 0.4rem; }
+  .tj-card p { font-size: 0.8125rem; line-height: 1.45; }
+  .tj-skips { top: auto; bottom: 0.75rem; left: auto; right: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tj-scroll::after { animation: none; }
+}
+
+
+/* ── The gate in the sky ──────────────────────────────────────────────
+   Until the visitor signs in, the page holds on the sky. The form is a pane
+   of evening sky under the title. */
+html.tj-locked, html.tj-locked body { overflow: hidden; overscroll-behavior: none; }
+
+.tj-sticky--hero { flex-direction: column; }
+.tj-title { transition: font-size 1.2s cubic-bezier(.2, .7, .2, 1); }
+/* With the sign-in pane under it the column starts below the header, and the
+   title is sized by the screen's height as well as its width, so title and
+   pane always fit together (in Tamil too). The auto margins centre the column
+   when there is room and give way when there is not; on a very short screen
+   the column scrolls within itself instead of running under the header. */
+.tj-sticky--hero.has-gate {
+  justify-content: flex-start; pointer-events: auto;
+  padding-top: calc(var(--site-header-h, 4.5rem) + 0.75rem); padding-bottom: 1.25rem;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+}
+.tj-sticky--hero.has-gate::-webkit-scrollbar { display: none; }
+.tj-sticky--hero.has-gate .tj-hero { margin-top: auto; }
+.tj-sticky--hero.has-gate .sky-gate { margin-bottom: auto; }
+.tj-sticky--hero.has-gate .tj-title { font-size: min(clamp(1.9rem, 4.8vw, 4.4rem), var(--title-max, 100vw), 6.4svh); }
+.tj-sticky--hero.has-gate .tj-kicker { margin-bottom: 0.35rem; }
+
+.sky-gate {
+  width: min(25.5rem, 92vw); margin-top: clamp(1.1rem, 3.2vh, 2.4rem); pointer-events: auto; flex-shrink: 0;
+  animation: sky-gate-in 1.4s 0.5s cubic-bezier(.2, .7, .2, 1) both;
+  transition: opacity 0.9s ease, transform 1.1s cubic-bezier(.4, 0, .2, 1), filter 0.9s ease;
+}
+.sky-gate.is-leaving { opacity: 0; transform: translateY(-3.5rem) scale(1.04); filter: blur(16px); pointer-events: none; }
+@keyframes sky-gate-in {
+  from { opacity: 0; transform: translateY(1.25rem); filter: blur(10px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+/* A pane of evening sky: blue glass that lets the clouds through, cream
+   type and gold thread taken from the title above it. The tint is deep
+   enough that small text stays readable over the brightest cloud. */
+.sky-gate-form {
+  position: relative; display: grid; gap: 0.95rem; padding: 1.5rem 1.6rem 1.3rem; text-align: left;
+  color: #fff6e6; color-scheme: dark;
+  background:
+    radial-gradient(130% 55% at 50% 0%, rgba(255, 228, 182, 0.16), rgba(255, 228, 182, 0) 62%),
+    linear-gradient(180deg, rgba(46, 68, 122, 0.5), rgba(26, 40, 84, 0.64));
+  -webkit-backdrop-filter: blur(22px) saturate(1.4) brightness(0.8); backdrop-filter: blur(22px) saturate(1.4) brightness(0.8);
+  border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 22px;
+  box-shadow:
+    0 34px 70px -30px rgba(10, 18, 44, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 1px rgba(243, 212, 141, 0.08);
+}
+.sky-gate-form::before { /* a gold thread along the top edge */
+  content: ''; position: absolute; left: 18%; right: 18%; top: -1px; height: 1px;
+  background: linear-gradient(90deg, rgba(243, 212, 141, 0), #f3d48d 50%, rgba(243, 212, 141, 0));
+}
+.sky-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px;
+  background: rgba(8, 14, 34, 0.32); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px;
+}
+.sky-tabs button {
+  padding: 0.55rem 0.5rem; border: 0; border-radius: 999px; background: transparent; cursor: pointer;
+  font: inherit; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; color: rgba(255, 244, 225, 0.78);
+  transition: background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+}
+.sky-tabs button[aria-pressed="true"] {
+  color: #1d2742; background: linear-gradient(180deg, #fffaf0, #f2e3c2);
+  box-shadow: 0 1px 0 #d5b583, 0 6px 14px -6px rgba(6, 10, 26, 0.7);
+}
+.sky-tabs button:hover:not([aria-pressed="true"]) { color: #fffaf0; background: rgba(255, 255, 255, 0.07); }
+.sky-gate-title {
+  margin: 0.35rem 0 0; text-align: center;
+  font-family: var(--display); font-style: italic; font-weight: 500; font-size: 1.6rem; line-height: 1.15; color: #fffaf0;
+  text-shadow: 0 1px 0 rgba(213, 181, 131, 0.55), 0 6px 18px rgba(6, 10, 26, 0.45);
+}
+/* a small lamp between the heading and the fields */
+.sky-orn { display: block; width: 9.5rem; height: 1.15rem; margin: -0.3rem auto 0.05rem; color: #f3d48d; overflow: visible; }
+.sky-field { display: grid; gap: 0.4rem; }
+.sky-field > span:first-child, .sky-field > label {
+  font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(255, 240, 214, 0.86);
+}
+.sky-field input {
+  width: 100%; height: 2.9rem; padding: 0 0.95rem; font: inherit; font-size: 1rem; color: #fffaf0; caret-color: #f3d48d;
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.26); border-radius: 12px;
+  box-shadow: inset 0 1px 2px rgba(4, 8, 22, 0.25);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.sky-field input::placeholder { color: rgba(255, 240, 214, 0.5); }
+.sky-field input:hover { border-color: rgba(255, 255, 255, 0.42); }
+.sky-field input:focus {
+  outline: none; background: rgba(255, 255, 255, 0.13); border-color: #f3d48d;
+  box-shadow: 0 0 0 3px rgba(243, 212, 141, 0.25), inset 0 1px 2px rgba(4, 8, 22, 0.25);
+}
+/* the browser's autofill paints its own pale fill: keep the glass and the cream text */
+.sky-field input:-webkit-autofill,
+.sky-field input:-webkit-autofill:hover,
+.sky-field input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #fffaf0; caret-color: #f3d48d;
+  transition: background-color 100000s ease-in-out 0s, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.sky-pw { position: relative; display: block; }
+.sky-pw input { padding-right: 4.4rem; }
+.sky-reveal {
+  position: absolute; right: 0.4rem; top: 50%; transform: translateY(-50%);
+  padding: 0.35rem 0.65rem; border: 0; border-radius: 8px; background: transparent; cursor: pointer;
+  font: inherit; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; color: #f3d48d;
+}
+.sky-reveal:hover { background: rgba(243, 212, 141, 0.12); color: #fff0c8; }
+.sky-hint { font-size: 0.75rem; color: rgba(255, 240, 214, 0.74); }
+.sky-error { min-height: 0; margin: -0.35rem 0; font-size: 0.8125rem; line-height: 1.4; color: #ffe1d8; }
+.sky-error.has-error {
+  margin: 0; padding: 0.55rem 0.8rem; border-radius: 10px;
+  background: rgba(150, 34, 24, 0.42); border: 1px solid rgba(255, 168, 146, 0.42);
+}
+/* the button is cut like the title: a cream face with a gold under-edge */
+.sky-enter {
+  position: relative; overflow: hidden; min-height: 3.05rem; padding: 0.55rem 1rem; margin-top: 0.2rem; border: 0; border-radius: 13px; cursor: pointer;
+  font-family: var(--display); font-size: 1.0625rem; font-weight: 600; line-height: 1.2; letter-spacing: 0.2em; text-transform: uppercase; color: #1d2742;
+  background: linear-gradient(180deg, #fffaf0 0%, #f6e8c8 55%, #ead7aa 100%);
+  box-shadow: 0 2px 0 #d5b583, 0 3px 1px rgba(120, 72, 30, 0.35), 0 16px 30px -14px rgba(6, 10, 26, 0.85);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+.sky-enter::after { /* a slow sheen, like sunlight crossing it */
+  content: ''; position: absolute; inset: 0; transform: translateX(-120%);
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.7) 50%, transparent 70%);
+  animation: sky-sheen 5s 2s ease-in-out infinite;
+}
+@keyframes sky-sheen { 0%, 72% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+.sky-enter:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 0 #d5b583, 0 3px 1px rgba(120, 72, 30, 0.35), 0 20px 34px -14px rgba(6, 10, 26, 0.9), 0 0 24px rgba(255, 228, 170, 0.35);
+}
+.sky-enter:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 #d5b583, 0 8px 18px -10px rgba(6, 10, 26, 0.85); }
+.sky-enter:disabled { cursor: progress; filter: saturate(0.6) brightness(0.92); }
+.sky-note {
+  padding-top: 0.85rem; border-top: 1px solid rgba(255, 255, 255, 0.12);
+  text-align: center; font-size: 0.75rem; color: rgba(255, 240, 214, 0.72);
+}
+/* the server is waking: the note says so, in the lamp's gold */
+.sky-note.is-waking { color: #f3d48d; }
+.sky-gate :focus-visible { outline: 2px solid #f3d48d; outline-offset: 2px; }
+/* phones: the pane starts below the header; the Tamil kicker gives way */
+@media (max-width: 600px) {
+  .tj-sticky--hero.has-gate .tj-kicker { display: none; }
+  .sky-gate { margin-top: 1.25rem; }
+  .sky-gate-form { padding: 1.2rem 1.1rem 1.1rem; gap: 0.8rem; border-radius: 20px; }
+  .sky-gate-title { font-size: 1.45rem; }
+  .sky-enter { font-size: 0.98rem; letter-spacing: 0.1em; }
+}
+.sky-field input:focus-visible { outline: none; }
+
+/* the tagline and skip links wait for the gate, then rise into place */
+.tj-tagline.is-waiting, .tj-skips.is-waiting { visibility: hidden; }
+.tj-tagline:not(.is-waiting) > *, .tj-skips:not(.is-waiting) > * { animation: tj-fade-up 1.4s 0.3s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes tj-fade-up { from { opacity: 0; transform: translateY(0.75rem); } to { opacity: 1; transform: none; } }
+
+.tj-step { display: inline-block; margin-right: 0.65rem; padding-right: 0.65rem; border-right: 1px solid rgba(232, 191, 106, 0.45); color: #fff3df; }
+.tj-card p + p { margin-top: 0.5rem; }
+
+/* ── 02 · Beside the palm-leaf manuscript (rail ≈ 2.2 – 2.6) ──
+   The manuscript opens on its stand in the scene, framed in the part of the
+   screen this card leaves free (frameStand in path.js measures the card): on a
+   wide screen the card stands on the right, level with it; on a tall one it
+   sits at the foot, under it. It comes in as the visitor reaches the stand. */
+.tj-chapter--hall { height: 240vh; }
+.tj-sticky--stand {
+  justify-content: flex-end; align-items: center;
+  padding-top: calc(var(--site-header-h, 4.5rem) + 1rem); padding-bottom: 1.5rem;
+}
+.tj-card--stand {
+  --in: clamp(0, (var(--tj-r, 0) - 2.15) / 0.1, 1);
+  --out: clamp(0, (2.575 - var(--tj-s, 0)) / 0.06, 1);
+  width: min(27rem, 40vw); max-width: none; padding: 1.5rem 1.625rem 1.375rem;
+  background: rgba(18, 12, 8, 0.8); border-left: 0; border-top: 3px solid #d9a441; border-radius: 2px 2px 14px 14px;
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.65);
+  opacity: min(var(--in), var(--out)); transform: translateY(calc((1 - var(--in)) * 16px));
+}
+.tj-card--stand h2 { font-size: 1.75rem; line-height: 1.15; margin-bottom: 0.75rem; }
+:lang(ta) .tj-card--stand h2 { font-size: 1.4rem; line-height: 1.35; }
+.tj-card-lede { color: #f3ebdf; }
+.tj-points { list-style: none; display: grid; gap: 0.7rem; margin: 1.1rem 0 0; padding: 1rem 0 0; border-top: 1px solid rgba(232, 191, 106, 0.28); }
+.tj-points li { position: relative; padding-left: 1.4rem; }
+.tj-points li::before {
+  content: ''; position: absolute; left: 0.1rem; top: 0.42em; width: 0.55rem; height: 0.55rem;
+  border-radius: 50%; border: 1.5px solid #e8bf6a; background: rgba(232, 191, 106, 0.2);
+}
+.tj-points strong { display: block; font-size: 0.9375rem; font-weight: 600; color: #fff6e6; }
+.tj-points span { display: block; margin-top: 0.1rem; font-size: 0.875rem; line-height: 1.5; color: #d8ccba; }
+/* tall screens: the card at the foot, compact, the manuscript above it */
+@media (max-width: 900px) and (orientation: portrait) {
+  .tj-sticky--stand { justify-content: flex-start; align-items: flex-end; padding: 0 0.75rem 0.75rem; }
+  .tj-card--stand { width: 100%; padding: 1rem 1.125rem 0.95rem; border-radius: 2px 2px 14px 14px; }
+  .tj-card--stand h2 { font-size: 1.3rem; margin-bottom: 0.45rem; }
+  :lang(ta) .tj-card--stand h2 { font-size: 1.15rem; }
+  .tj-points { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.75rem; padding-top: 0.75rem; }
+  .tj-points li { padding: 0.25rem 0.65rem 0.25rem 1.45rem; border-radius: 999px; background: rgba(255, 246, 230, 0.07); border: 1px solid rgba(232, 191, 106, 0.22); }
+  .tj-points li::before { left: 0.55rem; top: 50%; width: 0.4rem; height: 0.4rem; margin-top: -0.2rem; }
+  .tj-points strong { font-size: 0.8125rem; }
+  .tj-points span { display: none; }
+}
+/* a tablet held upright: the card keeps a reading width, centred under the stand */
+@media (min-width: 600px) and (max-width: 900px) and (orientation: portrait) {
+  .tj-sticky--stand { justify-content: center; }
+  .tj-card--stand { width: min(36rem, 100%); }
+}
+/* short phones: smaller type, so the manuscript keeps its room above the card */
+@media (max-width: 900px) and (orientation: portrait) and (max-height: 760px) {
+  .tj-card--stand h2 { font-size: 1.15rem; }
+  :lang(ta) .tj-card--stand h2 { font-size: 1.05rem; }
+  .tj-card--stand .tj-card-lede { font-size: 0.8125rem; line-height: 1.5; }
+}
+/* short, wide screens (phones on their side): beside it, and compact */
+@media (max-height: 560px) and (orientation: landscape) {
+  .tj-sticky--stand { padding: calc(var(--site-header-h, 3.5rem) + 0.5rem) 0.75rem 0.5rem; }
+  .tj-card--stand { width: min(25rem, 50vw); padding: 0.85rem 1rem; }
+  .tj-card--stand h2 { font-size: 1.15rem; margin-bottom: 0.35rem; }
+  .tj-card--stand .tj-card-lede { font-size: 0.8125rem; line-height: 1.45; }
+  .tj-points { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem; padding-top: 0.6rem; }
+  .tj-points li { padding: 0.15rem 0.6rem 0.15rem 1.35rem; border-radius: 999px; background: rgba(255, 246, 230, 0.07); }
+  .tj-points li::before { left: 0.5rem; top: 50%; width: 0.38rem; height: 0.38rem; margin-top: -0.19rem; }
+  .tj-points strong { font-size: 0.75rem; }
+  .tj-points span { display: none; }
+}
+
+.tj-chapter--guide { height: 300vh; }
+.tj-chapter--sanctum { height: 340vh; }
+
+/* ── The notice board: a slab of polished black granite, its words cut and
+   gilded, set in a moulded stone frame. The words are painted on the slab in
+   the scene (plaqueArt.js), readable from across the floor. This page copy is
+   laid on the slab's face by World.jsx (size and a perspective transform,
+   every frame) while the camera stands before it (PLAQUE_SHOW). Where the
+   whole slab is in view (data-painted) the painted face is what is read, and
+   the copy stays invisible for screen readers; on a narrow screen, where the
+   slab runs past the sides, the copy is set on the same black stone over the
+   face, reflowed to fit. Sizes are in container units. ── */
+.tj-plaque {
+  --plq-o: min(clamp(0, (var(--tj-r, 0) - 3.3) / 0.12, 1), clamp(0, (3.86 - var(--tj-r, 0)) / 0.1, 1));
+  --plq-gold: #d3a95a; --plq-title: #f1dba4; --plq-head: #ebcf90; --plq-body: #dccdae;
+  position: fixed; left: 0; top: 0; z-index: 2; transform-origin: 0 0;
+  visibility: hidden; opacity: var(--plq-o); pointer-events: none;
+  container: plaque / size; color: var(--plq-body);
+}
+.tj-plaque.is-live { pointer-events: auto; }
+.tj-sticky > .tj-plaque { pointer-events: none; }
+.tj-sticky > .tj-plaque.is-live { pointer-events: auto; }
+.tj-plaque[data-painted="1"] { opacity: 0 !important; pointer-events: none !important; }
+.tj-plaque[data-painted="1"] .lang-switch { display: none; }
+.plq {
+  position: relative; box-sizing: border-box; width: 100%; height: 100%; overflow: hidden;
+  display: grid; grid-template-rows: auto 1fr auto; gap: 3.2cqh;
+  padding: 5.4cqh 4.4cqw 4.2cqh;
+  font-size: clamp(12px, min(1.28cqw, 3.15cqh), 17px); line-height: 1.55;
+  /* polished black granite: a soft sheen across it and a fine sparkle */
+  background:
+    linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.04) 42%, transparent 54%),
+    radial-gradient(circle at 30% 20%, rgba(150, 144, 136, 0.16) 0 0.6px, transparent 1.2px) 0 0 / 7px 7px,
+    radial-gradient(circle at 70% 60%, rgba(150, 144, 136, 0.1) 0 0.6px, transparent 1.2px) 0 0 / 11px 11px,
+    #151413;
+  border: 1px solid rgba(196, 156, 84, 0.45);
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 236, 196, 0.08);
+}
+/* the gilded inner border */
+.plq::before {
+  content: ''; position: absolute; inset: 8px; pointer-events: none;
+  border: 1.5px solid var(--plq-gold); opacity: 0.85;
+}
+.plq-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.3em; }
+.plq-head .lang-switch { position: absolute; top: 18px; right: 20px; }
+.plq-kicker { font-size: 0.76em; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: #b0915a; }
+:lang(ta) .plq-kicker { letter-spacing: 0; text-transform: none; font-size: 0.86em; }
+.plq-title { font-family: var(--display); font-size: 2.35em; font-weight: 600; line-height: 1.08; color: var(--plq-title); }
+/* the aytham, ஃ, between two cut lines */
+.plq-mark { display: flex; align-items: center; gap: 0.7em; margin-top: 0.3em; color: var(--plq-gold); font-size: 0.9em; }
+.plq-mark::before, .plq-mark::after { content: ''; width: 5.5em; height: 1.5px; background: currentColor; opacity: 0.75; }
+.plq-mark svg { fill: currentColor; }
+.plq-rules { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 2.4em; align-content: start; }
+.plq-rules li {
+  position: relative; display: grid; grid-template-columns: 2.5em minmax(0, 1fr); column-gap: 0.75em; align-content: start;
+}
+.plq-rules li + li::before {
+  content: ''; position: absolute; left: -1.2em; top: 0.2em; bottom: 0.2em; width: 1.5px;
+  background: var(--plq-gold); opacity: 0.32;
+}
+.plq-num {
+  display: grid; place-items: center; width: 2.5em; height: 2.5em; box-sizing: border-box;
+  border: 1.5px solid var(--plq-gold); border-radius: 50%;
+  font-family: 'Noto Sans', 'Noto Sans Tamil', sans-serif; font-size: 1em; font-weight: 600; line-height: 1; color: var(--plq-gold);
+  font-variant-numeric: lining-nums;
+}
+.plq-rules h3 { align-self: center; margin: 0; font-size: 1.12em; font-weight: 600; line-height: 1.25; color: var(--plq-head); }
+.plq-rules p { grid-column: 1 / -1; margin-top: 0.9em; font-size: 0.94em; color: var(--plq-body); }
+.plq-foot {
+  display: flex; align-items: center; justify-content: center; gap: 0.8em; padding-top: 0.9em;
+  border-top: 1.5px solid rgba(211, 169, 90, 0.32); font-size: 0.86em; letter-spacing: 0.02em; color: var(--plq-body);
+}
+.plq-cue { order: -1; flex: 0 0 auto; width: 0.7em; height: 0.7em; color: var(--plq-gold); border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); animation: plq-cue 1.8s ease-in-out infinite; }
+@keyframes plq-cue { 0%, 100% { transform: translateY(-0.15em) rotate(45deg); opacity: 0.5; } 50% { transform: translateY(0.2em) rotate(45deg); opacity: 1; } }
+.lang-switch--stone { color: var(--plq-gold); font-size: max(0.82em, 11px); text-shadow: none; }
+.lang-switch--stone button { font-size: 1em; }
+.lang-switch--stone button[aria-pressed="true"] { background: var(--plq-gold); color: #151413; }
+.tj-plaque :focus-visible { outline: 2px solid var(--plq-title); outline-offset: 2px; }
+@container plaque (max-width: 940px) {
+  .plq-rules { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.3em 2.4em; }
+  .plq-rules li:nth-child(3)::before { display: none; }
+}
+/* narrow (phones): one column, the ring beside each rule. The site header has
+   the language switch, so the slab's own is left out. Where the rules are
+   longer than the slab, they scroll inside it (a swipe reads on to the end and
+   then carries on down the page), fading out at its foot. */
+@container plaque (max-width: 560px) {
+  .plq { font-size: clamp(11.5px, 3.55cqw, 15px); gap: 2.2cqh; padding: 3.4cqh 6cqw 3cqh; line-height: 1.45; }
+  .plq::before { inset: 6px; }
+  .plq-head .lang-switch { display: none; }
+  .plq-rules {
+    min-height: 0; overflow-y: auto; scrollbar-width: none; padding-bottom: 1.2em;
+    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 1.6em), transparent);
+    mask-image: linear-gradient(180deg, #000 calc(100% - 1.6em), transparent);
+  }
+  .plq-rules::-webkit-scrollbar { display: none; }
+  .plq-title { font-size: 1.85em; }
+  .plq-mark::before, .plq-mark::after { width: 3.5em; }
+  .plq-rules { grid-template-columns: minmax(0, 1fr); gap: 0.85em; }
+  .plq-rules li { grid-template-columns: 2.1em minmax(0, 1fr); column-gap: 0.7em; }
+  .plq-rules li + li { padding-top: 0.85em; }
+  .plq-rules li + li::before { left: 0; right: 0; top: 0; bottom: auto; width: auto; height: 1.5px; opacity: 0.22; }
+  .plq-num { grid-row: span 2; align-self: start; width: 2.1em; height: 2.1em; font-size: 0.95em; }
+  .plq-rules h3 { align-self: start; margin: 0.25em 0 0.2em; font-size: 1.1em; }
+  .plq-rules p { grid-column: 2; margin-top: 0; }
+  .plq-foot { padding-top: 0.7em; }
+  /* Tamil body text runs longer */
+  :lang(ta) .plq { font-size: clamp(11px, 3.25cqw, 14px); line-height: 1.42; gap: 1.8cqh; }
+  :lang(ta) .plq-rules { gap: 0.6em; }
+  :lang(ta) .plq-rules li + li { padding-top: 0.6em; }
+}
+/* short phones: the kicker gives way to the rules */
+@container plaque (max-width: 560px) and (max-height: 600px) {
+  .plq-kicker { display: none; }
+  .plq { padding-top: 2.6cqh; gap: 1.6cqh; }
+}
+:lang(ta) .plq-title { line-height: 1.2; }
+/* Without the scene (it failed, or the graphics chip took its memory back)
+   the slab is not there to carry the copy: it stands on its own over the
+   painted sky, centred below the header, in its own black stone. */
+.tj.is-flat .tj-plaque {
+  visibility: visible; left: 50%; top: calc(50% + var(--site-header-h, 4.5rem) / 2);
+  width: min(94vw, 68rem); height: min(calc(100svh - var(--site-header-h, 4.5rem) - 2.5rem), 29rem);
+  transform: translate(-50%, -50%); transform-origin: 50% 50%;
+  box-shadow: 0 18px 50px rgba(10, 8, 6, 0.4);
+}
+/* phones: one column of rules (the slab's own layout below 560px), the full height */
+@media (max-width: 595px) {
+  .tj.is-flat .tj-plaque { height: calc(100svh - var(--site-header-h, 4.5rem) - 1.5rem); }
+}
+
+/* the last checkpoint, on the way to the doors */
+.tj-card--door { opacity: min(clamp(0, (var(--tj-r, 0) - 4.02) / 0.12, 1), clamp(0, (4.42 - var(--tj-r, 0)) / 0.1, 1)); }
+
+/* ── The workspace: the blank slab in the middle of the inscribed wall across
+   the courtyard. World.jsx lays this page on the slab in perspective every
+   frame (transform) and shows it only while the slab is in view. Its stone
+   ground comes up on the slab as soon as the doors stand open (WS_FAR in
+   rail.js), and its content is inscribed from the top, the next inscription
+   on the wall (--ws-ink), by the time the visitor steps out of the doorway:
+   the page is there to see all the way across the courtyard. Square on to
+   the slab, at the end of the rail, the transform is none and the slab is
+   the page. It takes input only then (.is-open). ── */
+.tj-workspace {
+  --ws-o: clamp(0, (var(--tj-r, 0) - 4.64) / 0.07, 1);
+  --ws-ink: clamp(0, (var(--tj-r, 0) - 4.66) / 0.13, 1);
+  position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 40;
+  transform-origin: 0 0; visibility: hidden; pointer-events: none;
+}
+.tj-workspace.is-open { pointer-events: auto; }
+.tj-ws-bg { position: absolute; inset: 0; opacity: var(--ws-o); }
+.tj-ws-scroll {
+  position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: var(--site-header-h, 4.5rem);
+  scrollbar-width: thin; scrollbar-color: rgba(140, 90, 23, 0.35) transparent;
+}
+/* the inscribing: a soft edge comes down the slab, the page shown above it */
+.tj-workspace:not(.is-open) .tj-ws-scroll {
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(var(--ws-ink) * 125% - 25%), transparent calc(var(--ws-ink) * 125%));
+  mask-image: linear-gradient(180deg, #000 calc(var(--ws-ink) * 125% - 25%), transparent calc(var(--ws-ink) * 125%));
+}
+/* the header turns to the page's light bar as the visitor walks out into
+   the daylit courtyard: a pale stone ground, dark letters, no shadow behind
+   them */
+.tj-ws-open .site-header--overlay {
+  --hdr: clamp(0, (var(--tj-r, 0) - 4.66) / 0.12, 1);
+  --hdr-shade: calc(1 - var(--hdr));
+  color: color-mix(in srgb, #2a2119 calc(var(--hdr) * 100%), #fff);
+  background: rgba(241, 227, 204, calc(var(--hdr) * 0.95));
+  box-shadow: 0 1px 0 rgba(150, 112, 70, calc(var(--hdr) * 0.4));
+  backdrop-filter: blur(calc(var(--hdr) * 8px)); -webkit-backdrop-filter: blur(calc(var(--hdr) * 8px));
+}
+.tj-ws-open .site-header--overlay .brand { text-shadow: 0 1px 2px rgba(40, 28, 16, calc(var(--hdr-shade) * 0.35)), 0 2px 16px rgba(40, 28, 16, calc(var(--hdr-shade) * 0.3)); }
+.tj-ws-open .site-header--overlay .account,
+.tj-ws-open .site-header--overlay .lang-switch { text-shadow: 0 1px 8px rgba(30, 20, 10, calc(var(--hdr-shade) * 0.5)); }
+.tj-ws-open .site-header--overlay .site-nav button[aria-current="page"] { border-bottom-color: color-mix(in srgb, #8c5a17 calc(var(--hdr) * 100%), #e8cf95); }
+.tj-ws-open .site-header--overlay .lang-switch button[aria-pressed="true"] { background: color-mix(in srgb, #2a2119 calc(var(--hdr) * 100%), #f3d48d); color: color-mix(in srgb, #fffaf0 calc(var(--hdr) * 100%), #2a190a); }
+.tj-ws-open .site-header--overlay .brand-progress { display: none; }
+/* past the title the Tamil name has faded out; on phones it would still hold
+   two lines of the bar's height (tj-inside: set by TempleJourney) */
+.tj-inside .site-header--overlay .brand-ta { display: none; }
+
+
+@media (prefers-reduced-motion: reduce) {
+  .sky-gate { animation: none; }
+  .sky-enter::after { animation: none; }
+  .plq-cue { animation: none; }
+}

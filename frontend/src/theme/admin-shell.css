@@ -1,0 +1,94 @@
+/* The administrators' shell, always loaded (App.jsx): the stone tokens on
+   html.is-admin and the header bar, so the bar is dressed from the first
+   frame while the pages themselves (admin.css) arrive with their own file. */
+
+html.is-admin {
+  --bg: #d7b38b;
+  --surface: #f1e3cc;
+  --surface-alt: #ead8bc;
+  --border: #d6be98;
+  --border-strong: #c3a57b;
+  --text: #2a2119;
+  --text-2: #45372a;
+  --text-3: #5c4a36;
+  --accent: #774812;
+  --accent-hover: #623a0c;
+  --accent-tint: #efd9b5;
+  --on-accent: #fff8ec;
+  --link: #774812;
+  --gold: #a8792a;
+  --gold-soft: #c99a45;
+  --success: #2c5e3a;
+  --warning: #7a4f00;
+  --warning-tint: #f7e9cf;
+  --danger: #8f2a1c;
+  --danger-tint: #f6dfd3;
+  --radius: 8px;
+}
+html.is-admin body { background: #d7b38b; }
+
+/* ── The bar: pale stone, as at the wall ── */
+.site-header--admin {
+  position: sticky; top: 0; z-index: 40; color: #2a2119; padding: 0.75rem 0;
+  background: rgba(241, 227, 204, 0.95);
+  box-shadow: 0 1px 0 rgba(150, 112, 70, 0.4), 0 8px 20px -18px rgba(60, 40, 18, 0.45);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.site-header--admin .site-header-inner { max-width: 1360px; padding: 0 2rem; }
+.site-header--admin .brand-mark { width: 2.4rem; height: 2.4rem; }
+.site-header--admin .account-name { max-width: 9rem; }
+:lang(ta) .site-header--admin .account-name { display: none; }
+.site-header--admin .brand-en { font-size: 0.9375rem; letter-spacing: 0.16em; color: #2a2119; }
+.site-header--admin .brand-ta { font-size: 0.75rem; color: #774812; margin-top: 0.1rem; }
+.site-header--admin .site-nav button { color: #45372a; transition: color 0.15s ease, border-color 0.15s ease; }
+.site-header--admin .site-nav button:hover { color: #2a2119; border-bottom-color: rgba(119, 72, 18, 0.35); }
+.site-header--admin .site-nav button[aria-current="page"] { color: #2a2119; border-bottom-color: #774812; }
+.site-header--admin .lang-switch button[aria-pressed="true"] { background: #2a2119; color: #fffaf0; }
+.site-header--admin .account-name { color: #45372a; opacity: 1; }
+.site-header--admin .account-out:hover { background: rgba(60, 40, 18, 0.07); }
+.site-header--admin :focus-visible { outline-color: #774812; }
+/* the bar never overflows, in either language: the signed-in name goes first
+   (the Access page marks "You"), then the long name gives way to the short */
+@media (max-width: 1440px) {
+  .site-header--admin .account-name { display: none; }
+}
+@media (max-width: 1320px) {
+  .site-header--admin .brand-full, .site-header--admin .brand-ta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+  .site-header--admin .brand-short { display: inline; }
+  .site-header--admin .brand-en { font-size: 1rem; letter-spacing: 0.14em; }
+  .site-header--admin .site-nav button { padding-left: 0.55rem; padding-right: 0.55rem; }
+}
+/* tablets and phones: the name, the language and Sign out on one line; the pages under it, scrolling sideways */
+@media (max-width: 960px) {
+  .site-header--admin { position: relative; padding: 0.65rem 0 0; }
+  .site-header--admin .site-header-inner { flex-wrap: wrap; gap: 0.35rem 0.6rem; }
+  .site-header--admin .site-header-end { display: contents; }
+  .site-header--admin .brand { order: 1; flex: 1 1 auto; min-width: 0; }
+  .site-header--admin .lang-switch { order: 2; }
+  .site-header--admin .account { order: 3; }
+  .site-header--admin .site-nav {
+    order: 4; flex: 1 0 100%; min-width: 0; overflow-x: auto; scrollbar-width: none;
+    margin: 0 -0.875rem; padding: 0 0.875rem; border-top: 1px solid rgba(150, 112, 70, 0.22);
+  }
+  .site-header--admin .site-nav::-webkit-scrollbar { display: none; }
+  .site-header--admin .site-nav button { padding: 0.65rem 0.6rem 0.5rem; }
+}
+@media (max-width: 600px) {
+  .site-header--admin .brand-en { white-space: nowrap; }
+  /* the Tamil name stays the link's label; the bar keeps to one line above the pages */
+  .site-header--admin .brand-ta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+  .site-header--admin .brand-mark { width: 2.2rem; height: 2.2rem; }
+}
+
+/* While the administrators' file arrives: a brass ring turning on the stone */
+.adm-loading {
+  display: flex; align-items: center; justify-content: center; gap: 0.75rem;
+  min-height: 60vh; padding: 3rem 1rem; color: #45372a; font-size: 0.9375rem;
+}
+.adm-loading-mark {
+  width: 1.25rem; height: 1.25rem; border-radius: 50%; flex: none;
+  border: 2px solid rgba(119, 72, 18, 0.25); border-top-color: #774812;
+  animation: adm-turn 0.9s linear infinite;
+}
+@keyframes adm-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .adm-loading-mark { animation-duration: 2.4s; } }

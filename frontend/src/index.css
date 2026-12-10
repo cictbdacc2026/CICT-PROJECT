@@ -1,0 +1,431 @@
+@import "./theme/fonts.css";
+@import "./theme/tokens.css";
+@import "tailwindcss";
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { font-size: 16px; -webkit-font-smoothing: antialiased; }
+body {
+  font-family: var(--font-sans); line-height: 1.6; color: var(--text);
+  /* a whisper of the temple's lime plaster */
+  background: linear-gradient(rgba(243, 236, 224, 0.94), rgba(243, 236, 224, 0.94)), url('/textures/white_rough_plaster_diff_s.webp') center / 640px, var(--bg);
+}
+#root { min-height: 100dvh; display: flex; flex-direction: column; }
+
+h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 1.4; color: var(--text); }
+h1 { font-size: 1.625rem; }
+h2 { font-size: 1.1875rem; }
+h3 { font-size: 0.9375rem; }
+a { color: var(--link); }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+.container { width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 1.5rem; }
+.tamil { font-family: 'Noto Serif Tamil', 'Noto Sans Tamil', serif; }
+.muted { color: var(--text-3); }
+.small { font-size: 0.8125rem; }
+.skip-link { position: absolute; left: -9999px; }
+.skip-link:focus { left: 0.5rem; top: 0.5rem; z-index: 2000; background: var(--surface); padding: 0.5rem 1rem; }
+
+/* ── Header ───────────────────────────────────────── */
+/* Kavi stripes painted on lime plaster, as on the compound wall. */
+.kavi, .site-header--stone::after, .site-footer::before {
+  background:
+    repeating-linear-gradient(90deg, rgba(180, 55, 42, 0.92) 0 18px, rgba(244, 236, 222, 0.2) 18px 36px),
+    url('/textures/white_rough_plaster_diff_s.webp') center / 240px;
+  background-blend-mode: multiply, normal;
+}
+.site-header-inner {
+  display: flex; align-items: center; justify-content: space-between; gap: 1.5rem;
+  width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 1.5rem;
+}
+.brand { display: inline-flex; flex-direction: row; align-items: center; gap: 0.75rem; text-decoration: none; color: inherit; position: relative; }
+.brand-text { display: inline-flex; flex-direction: column; align-items: flex-start; position: relative; min-width: 0; }
+/* the emblem: a round white badge with its gold ring, as on the institute's own banner */
+.brand-mark {
+  flex: none; display: block; width: 2.75rem; height: 2.75rem; border-radius: 50%;
+  box-shadow: 0 1px 2px rgba(40, 28, 16, 0.25), 0 4px 14px rgba(40, 28, 16, 0.18);
+}
+.brand-short { display: none; }
+.brand-en { font-family: var(--font-serif); font-weight: 600; text-transform: uppercase; white-space: nowrap; }
+.brand-ta { font-family: 'Noto Serif Tamil', serif; white-space: nowrap; }
+.site-nav { display: flex; gap: 0.25rem; }
+.site-nav button {
+  background: none; border: 0; border-bottom: 2px solid transparent; color: inherit; font: inherit; font-size: 0.875rem;
+  padding: 0.5rem 0.75rem 0.375rem; cursor: pointer; white-space: nowrap;
+}
+.site-nav button:hover { border-bottom-color: currentColor; }
+.site-nav button[aria-current="page"] { border-bottom-color: var(--gold-soft); font-weight: 600; }
+
+/* Home: only the name, over the sky; it compacts as the journey scrolls. */
+.site-header--overlay {
+  --brand: clamp(0, var(--tj-r, 0) / 0.6, 1);
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50; color: #fff;
+  padding: calc(1.5rem - var(--brand) * 0.625rem) 0 0.75rem;
+  transition: background 0.35s ease, color 0.35s ease, box-shadow 0.35s ease;
+}
+.site-header--overlay .brand { text-shadow: 0 1px 2px rgba(40, 28, 16, 0.35), 0 2px 16px rgba(40, 28, 16, 0.3); }
+/* over the sky the emblem is larger, and settles to the bar's size as the journey starts */
+.site-header--overlay .brand-mark { width: calc(3.4rem - var(--brand) * 0.8rem); height: calc(3.4rem - var(--brand) * 0.8rem); }
+.site-header--overlay.is-solid .brand-mark { width: 2.4rem; height: 2.4rem; }
+.site-header--overlay .brand-en { font-size: calc(1.0625rem - var(--brand) * 0.1875rem); letter-spacing: calc(0.22em - var(--brand) * 0.08em); }
+.site-header--overlay .brand-ta {
+  font-size: 0.8125rem; letter-spacing: 0.02em; margin-top: 0.15rem;
+  opacity: calc(0.92 - var(--brand) * 0.92); transform: translateY(calc(var(--brand) * -0.5rem));
+}
+.brand-progress {
+  position: absolute; left: 0; bottom: calc(-0.45rem - (1 - var(--brand)) * 1.1rem); height: 1px; width: 100%;
+  background: linear-gradient(90deg, #f3d48d calc(var(--tj-r, 0) / 5 * 100%), rgba(255, 255, 255, 0.35) 0);
+  opacity: var(--brand);
+}
+.site-header--overlay.is-solid {
+  color: var(--text); background: rgba(255, 252, 246, 0.94); box-shadow: 0 1px 0 var(--border);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); padding: 0.75rem 0;
+}
+.site-header--overlay.is-solid .brand,
+.site-header--overlay.is-solid .account,
+.site-header--overlay.is-solid .lang-switch { text-shadow: none; }
+.site-header--overlay.is-solid .brand-ta, .site-header--overlay.is-solid .brand-progress { display: none; }
+
+/* Workspace: a bar of the temple's speckled granite over a kavi-striped edge. */
+.site-header--stone {
+  position: relative; color: #f6ecdb;
+  background:
+    linear-gradient(180deg, rgba(34, 28, 22, 0.9), rgba(26, 21, 16, 0.94)),
+    url('/textures/rock_tile_floor_diff_s.webp') center / 420px;
+  padding: 0.875rem 0 calc(0.75rem + 10px);
+  box-shadow: inset 0 -11px 0 -10px rgba(232, 207, 149, 0.5);
+}
+.site-header--stone::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; }
+.site-header--stone .brand-en { font-size: 0.9375rem; letter-spacing: 0.16em; color: #fbf1df; }
+.site-header--stone .brand-ta { font-size: 0.75rem; color: var(--gold-soft); margin-top: 0.1rem; }
+.site-header--stone .site-nav button:focus-visible, .site-header--overlay .brand:focus-visible { outline-color: var(--gold-soft); }
+
+/* ── Footer ───────────────────────────────────────── */
+.site-footer {
+  position: relative; margin-top: auto; font-size: 0.8125rem; color: #d9ccb8; padding-top: 10px;
+  background: linear-gradient(rgba(30, 24, 18, 0.93), rgba(26, 21, 16, 0.95)), url('/textures/rock_tile_floor_diff_s.webp') center / 420px, var(--stone);
+}
+.site-footer::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 10px; }
+.site-footer .container { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; padding-top: 1.5rem; padding-bottom: 1.75rem; }
+.site-footer strong { display: block; color: #fbf1df; font-family: var(--font-serif); margin-bottom: 0.25rem; }
+
+/* ── Workspace banner: the hall the sanctum doors opened from ───── */
+.ws-banner {
+  position: relative; color: #fff; padding: 1.5rem 0 1.25rem;
+  background:
+    linear-gradient(90deg, rgba(22, 15, 10, 0.8) 0%, rgba(22, 15, 10, 0.4) 50%, rgba(22, 15, 10, 0.1) 100%),
+    url('/images/workspace-banner.jpg') center 58% / cover, var(--stone);
+  border-bottom: 1px solid var(--gold);
+}
+.ws-banner h1 {
+  color: #fff7e8; font-family: var(--font-display); font-weight: 600; letter-spacing: 0.01em;
+  font-size: clamp(2rem, 3.4vw, 2.85rem); line-height: 1.05; margin: 0.3rem 0 0.85rem;
+  text-shadow: 0 1px 0 #d5b583, 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+.ws-banner .breadcrumb { color: #e5d6bd; }
+.ws-banner .breadcrumb button { color: #f4dca4; }
+.ws-steps { display: flex; flex-wrap: wrap; gap: 0.375rem 0; list-style: none; counter-reset: ws; font-size: 0.8125rem; color: #e9dcc6; }
+.ws-steps li { counter-increment: ws; display: flex; align-items: center; }
+.ws-steps li::before {
+  content: counter(ws); display: inline-grid; place-items: center; width: 1.375rem; height: 1.375rem; margin-right: 0.4rem;
+  border: 1px solid rgba(232, 207, 149, 0.7); border-radius: 50%; font-size: 0.6875rem; font-weight: 600; color: var(--gold-soft);
+}
+.ws-steps li:not(:last-child)::after { content: ''; width: 1.75rem; height: 1px; margin: 0 0.625rem; background: rgba(232, 207, 149, 0.45); }
+.ws-steps li.is-done::before { content: '✓'; background: rgba(232, 207, 149, 0.2); }
+.ws-steps li.is-current { color: #fff7e8; font-weight: 600; }
+.ws-steps li.is-current::before { background: var(--gold); border-color: var(--gold); color: #1e1610; }
+
+/* ── Page structure ───────────────────────────────── */
+.page { padding-top: 1.25rem; padding-bottom: 2.5rem; display: flex; flex-direction: column; gap: 1rem; }
+.breadcrumb { font-size: 0.8125rem; color: var(--text-3); }
+.breadcrumb button { background: none; border: 0; font: inherit; color: var(--link); cursor: pointer; text-decoration: underline; }
+.page-heading { border-bottom: 1px solid var(--border); padding-bottom: 0.75rem; }
+
+.panel { background: var(--surface); border: 1px solid var(--border); border-top: 2px solid var(--gold-soft); border-radius: var(--radius); min-width: 0; box-shadow: 0 1px 2px rgba(90, 62, 30, 0.06); }
+.panel-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; padding: 0.625rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(rgba(246, 239, 227, 0.9), rgba(246, 239, 227, 0.9)), url('/textures/rock_tile_floor_diff_s.webp') center / 360px;
+}
+.panel-header h2, .panel-header h3 { color: var(--text); font-family: var(--font-display); font-size: 1.125rem; font-weight: 600; letter-spacing: 0.01em; }
+.panel-header h2 { font-size: 1.375rem; }
+.panel-body { padding: 1rem; }
+
+/* ── Controls ─────────────────────────────────────── */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; min-height: 2.25rem; padding: 0.375rem 0.875rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; font-size: 0.8125rem; font-weight: 500; line-height: 1.4; cursor: pointer; }
+.btn:hover:not(:disabled) { background: var(--surface-alt); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.btn.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn.btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn.btn-danger { color: var(--danger); }
+.btn.btn-sm { min-height: 1.75rem; padding: 0.125rem 0.625rem; font-size: 0.75rem; }
+.btn.btn-lg { min-height: 2.75rem; padding: 0.5rem 1.25rem; font-size: 0.9375rem; }
+.btn-group { display: inline-flex; flex-wrap: wrap; }
+.btn-group > .btn { border-radius: 0; margin-left: -1px; }
+.btn-group > .btn:first-child { border-radius: var(--radius) 0 0 var(--radius); margin-left: 0; }
+.btn-group > .btn:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.btn-group > .btn[aria-pressed="true"] { position: relative; }
+.glyph-tools .btn-group { display: flex; flex-wrap: nowrap; }
+.glyph-tools .btn-group > .btn { flex: 1; padding-left: 0.25rem; padding-right: 0.25rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; padding: 0.5rem 1rem; border-top: 1px solid var(--border); font-size: 0.75rem; color: var(--text-2); }
+.legend span::before { content: ""; display: inline-block; width: 0.625rem; height: 0.625rem; margin-right: 0.375rem; border: 2px solid var(--swatch); }
+
+.input { width: 100%; min-height: 2.25rem; padding: 0.375rem 0.625rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; font-size: 0.875rem; }
+select.input { width: auto; }
+
+.tabs { display: flex; gap: 0.25rem; padding: 0 0.75rem; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.tab { background: none; border: 0; border-bottom: 3px solid transparent; padding: 0.625rem 0.75rem 0.4375rem; font: inherit; font-size: 0.875rem; color: var(--text-2); cursor: pointer; white-space: nowrap; }
+.tab[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
+
+.alert { border: 1px solid var(--border); border-left: 4px solid var(--warning); background: var(--warning-tint); padding: 0.625rem 0.875rem; font-size: 0.875rem; border-radius: var(--radius); }
+.alert.alert-error { border-left-color: var(--danger); background: var(--danger-tint); }
+
+.table { width: 100%; border-collapse: collapse; font-size: 0.875rem; background: var(--surface); }
+.table th, .table td { border: 1px solid var(--border); padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; }
+.table th { background: var(--surface-alt); font-weight: 600; }
+.table-scroll { overflow-x: auto; }
+
+/* ── Home ─────────────────────────────────────────── */
+#home-info { position: relative; z-index: 1; background: var(--bg); max-width: none; padding-left: max(1.5rem, calc((100% - 1280px) / 2 + 1.5rem)); padding-right: max(1.5rem, calc((100% - 1280px) / 2 + 1.5rem)); }
+.home-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
+.prose { display: flex; flex-direction: column; gap: 0.875rem; color: var(--text-2); }
+.prose h2 { margin-top: 1rem; }
+.list { padding: 1rem 1rem 1rem 2.25rem; list-style: disc; }
+.list li { margin-bottom: 0.375rem; }
+.aside-stack { display: flex; flex-direction: column; gap: 1rem; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 0.375rem 1rem; font-size: 0.875rem; }
+.facts dt { color: var(--text-3); }
+.facts dd { font-weight: 500; }
+
+/* ── Upload ───────────────────────────────────────── */
+/* Framed like the temple doorway: stepped granite bands around lime plaster,
+   with a brass line inside. */
+.dropzone {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.75rem; padding: 3.5rem 1.5rem;
+  background: linear-gradient(rgba(255, 252, 246, 0.88), rgba(255, 252, 246, 0.92)), url('/textures/white_rough_plaster_diff_s.webp') center / 520px;
+  border: 14px solid transparent; border-radius: 2px;
+  border-image: url('/textures/rock_tile_floor_diff_s.webp') 60 round;
+  box-shadow: inset 0 0 0 1px rgba(60, 48, 36, 0.35), inset 0 0 0 7px rgba(255, 252, 246, 0.6), inset 0 0 0 8px var(--gold), 0 0 0 1px rgba(60, 48, 36, 0.4), 0 2px 10px rgba(60, 40, 20, 0.12);
+}
+.dropzone h2 { font-family: var(--font-display); font-size: 1.75rem; font-weight: 600; }
+.dropzone.is-dragging, .filebar.is-dragging { border-color: var(--accent); background: var(--accent-tint); }
+.filebar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.625rem 0.875rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.filebar img { width: 2.5rem; height: 2.5rem; object-fit: cover; border: 1px solid var(--border); }
+.filebar-name { flex: 1; min-width: 10rem; overflow: hidden; }
+.filebar-name div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Workspace ────────────────────────────────────── */
+.toolbar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.5rem 0.875rem; }
+.toolbar-spacer { flex: 1; }
+.workspace-grid { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 1rem; align-items: start; }
+.viewer-stack { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.image-stage { position: relative; display: flex; overflow: auto; max-height: 64vh; padding: 0.75rem; background: var(--surface-alt); }
+.image-frame { position: relative; margin: 0 auto; max-width: 100%; height: fit-content; transform-origin: top left; }
+.image-frame img { display: block; max-width: 100%; max-height: 60vh; }
+.image-frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.magnifier { position: absolute; top: 0.75rem; z-index: 20; pointer-events: none; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: 0 4px 14px rgba(0,0,0,0.25); }
+.magnifier canvas { display: block; image-rendering: pixelated; }
+.summary { display: grid; grid-template-columns: repeat(4, 1fr); }
+.summary > div { padding: 0.625rem 1rem; border-right: 1px solid var(--border); }
+.summary > div:last-child { border-right: 0; }
+.summary dt { font-size: 0.75rem; color: var(--text-3); }
+.summary dd { font-size: 1.375rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.glyph-panel { display: flex; flex-direction: column; max-height: calc(100vh - 2rem); position: sticky; top: 1rem; }
+.glyph-tools { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem; border-bottom: 1px solid var(--border); }
+.glyph-list { overflow-y: auto; padding: 0.75rem; min-height: 8rem; }
+.glyph-line { font-size: 0.75rem; font-weight: 600; color: var(--text-3); margin: 0.625rem 0 0.375rem; }
+.glyph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr)); gap: 0.25rem; }
+.glyph-cell { display: flex; flex-direction: column; align-items: center; padding: 0.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font: inherit; cursor: pointer; }
+.glyph-cell .glyph { font-size: 1.25rem; line-height: 1.6; }
+.glyph-cell .meta { font-size: 0.6875rem; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.glyph-cell.is-low { background: var(--warning-tint); border-color: var(--warning); }
+.glyph-cell.is-low .meta { color: var(--warning); font-weight: 600; }
+.glyph-cell.is-edited { border-color: var(--success); }
+.glyph-cell.is-edited .meta { color: var(--success); font-weight: 600; }
+.glyph-cell.is-active { outline: 2px solid var(--link); }
+
+/* ── Reading output ───────────────────────────────── */
+.field-label { font-size: 0.75rem; font-weight: 600; color: var(--text-3); margin-bottom: 0.25rem; }
+.field-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.reading-text { font-size: 1.375rem; line-height: 1.9; word-break: break-word; }
+.stack { display: flex; flex-direction: column; gap: 1.25rem; }
+.divided { border-top: 1px solid var(--border); padding-top: 1rem; }
+
+/* ── Overlays ─────────────────────────────────────── */
+.toast { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 1500; max-width: 24rem; padding: 0.625rem 1rem; background: var(--surface); border: 1px solid var(--border-strong); border-left: 4px solid var(--success); border-radius: var(--radius); box-shadow: 0 4px 12px rgba(0,0,0,0.12); font-size: 0.875rem; }
+.toast.is-error { border-left-color: var(--danger); }
+.loading-backdrop { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; background: rgba(15,18,22,0.45); }
+.loading-box { display: flex; align-items: center; gap: 0.875rem; padding: 1.25rem 1.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); max-width: 90vw; }
+.spinner { width: 1.5rem; height: 1.5rem; flex-shrink: 0; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.popover { position: fixed; z-index: 1000; display: flex; flex-direction: column; max-height: calc(100vh - 2rem); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+.popover .panel-body { overflow-y: auto; min-height: 0; }
+.choice-row { display: flex; gap: 0.375rem; flex-wrap: wrap; }
+.btn.choice { min-width: 3rem; flex-direction: column; gap: 0; font-size: 1.125rem; }
+
+@media (max-width: 960px) {
+  .workspace-grid, .home-grid, .site-footer .container { grid-template-columns: minmax(0, 1fr); }
+  .glyph-panel { position: static; max-height: 32rem; }
+}
+@media (max-width: 600px) {
+  .container, .site-header-inner { padding-left: 0.875rem; padding-right: 0.875rem; }
+  .brand-en { white-space: normal; }
+  .site-header--overlay .brand-en { font-size: 0.8125rem; letter-spacing: 0.12em; }
+  .site-header--stone .site-header-inner { flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+  .summary { grid-template-columns: repeat(2, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation-duration: 3s; }
+}
+
+
+/* On the home page the name sits in the true top-left corner at every width. */
+.site-header--overlay .site-header-inner { max-width: none; padding: 0 clamp(1rem, 2.2vw, 2.25rem); }
+
+/* ── Account and header variants ─────────────────── */
+.site-header-end { display: flex; align-items: center; gap: 1rem; }
+.account { display: flex; align-items: center; gap: 0.75rem; font-size: 0.8125rem; }
+.account-name { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.9; }
+.account-out {
+  background: none; border: 1px solid currentColor; border-radius: 999px; padding: 0.25rem 0.8rem;
+  font: inherit; font-size: 0.75rem; letter-spacing: 0.06em; color: inherit; cursor: pointer; opacity: 0.85;
+  transition: opacity 0.2s ease, background 0.2s ease;
+}
+.account-out:hover { opacity: 1; background: rgba(255, 255, 255, 0.1); }
+.site-header--overlay .account { text-shadow: 0 1px 8px rgba(30, 20, 10, 0.5); animation: account-in 1s 0.4s ease both; }
+@keyframes account-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* The workspace page's bar: the same light ground as the page, a hairline below */
+.site-header--chamber {
+  position: relative; z-index: 5; color: #2a2119; padding: 0.875rem 0;
+  background: rgba(255, 252, 246, 0.96);
+  border-bottom: 1px solid #e2d5bf;
+}
+.site-header--chamber .brand-en { font-size: 0.9375rem; letter-spacing: 0.16em; color: #2a2119; }
+.site-header--chamber .brand-ta { font-size: 0.75rem; color: #8c5a17; margin-top: 0.1rem; }
+.site-header--chamber .site-nav button[aria-current="page"] { border-bottom-color: #8c5a17; }
+.site-header--chamber .lang-switch button[aria-pressed="true"] { background: #2a2119; color: #fffaf0; }
+.site-header--chamber :focus-visible { outline-color: #8c5a17; }
+.site-header--stone .account-name { color: #f1e2c6; }
+/* it carries Home, Workspace, 3D, the language and Sign out: below a wide
+   screen the short name keeps it to one line (the full name in both
+   languages stays the link's label) */
+@media (max-width: 1080px) {
+  .site-header--chamber .brand-full, .site-header--chamber .brand-ta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+  .site-header--chamber .brand-short { display: inline; }
+  .site-header--chamber .brand-en { font-size: 1rem; letter-spacing: 0.14em; }
+}
+
+/* Administrators arrive straight at the workstation: it settles in from the light */
+/* (backwards, not both: a transform or filter left on <main> after the entrance
+   would make it the containing block of the pages' fixed dialogs) */
+.page-enter { animation: page-enter 0.9s cubic-bezier(.2, .7, .2, 1) backwards; }
+@keyframes page-enter { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* Sign-in without WebGL: the same gate on a painted sky */
+.sky-plain {
+  min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; padding: 6rem 1rem 3rem;
+  background: linear-gradient(180deg, #3a66a5 0%, #6890c6 60%, #adc3e2 100%); text-align: center;
+  --display: var(--font-display);
+}
+.sky-plain .tj-title { font-size: clamp(2rem, 6vw, 4.5rem); color: #fffaf0; font-family: var(--display); font-weight: 600; text-shadow: 0 2px 0 #d5b583, 0 10px 28px rgba(28, 20, 12, 0.38); }
+
+/* Mid widths (tablets): the name may take two lines so the buttons never wrap. */
+.account-out, .site-nav button { white-space: nowrap; }
+@media (max-width: 1080px) {
+  .site-header--overlay .brand { min-width: 0; flex: 0 1 auto; }
+  /* two even lines, not one long one and a last word alone */
+  .site-header--overlay .brand-en, .site-header--overlay .brand-ta { white-space: normal; text-wrap: balance; }
+  .site-header-end { flex-shrink: 0; }
+}
+@media (max-width: 900px) {
+  .account-name { display: none; }
+}
+@media (max-width: 720px) {
+  .account-name { display: none; }
+  .site-header--stone .site-nav, .site-header--chamber .site-nav { overflow-x: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .page-enter, .site-header--overlay .account { animation: none; } }
+
+/* Narrow phones: the name gives way so Workspace and Sign out stay in view. */
+@media (max-width: 600px) {
+  .site-header--overlay .site-header-inner { gap: 0.6rem; }
+  .site-header--overlay .brand { min-width: 0; flex: 1 1 auto; }
+  .site-header--overlay .brand-en { font-size: 0.625rem; letter-spacing: 0.06em; line-height: 1.35; }
+  /* the Tamil name wraps inside the name's column instead of running under the buttons */
+  .site-header--overlay .brand-ta { white-space: normal; font-size: 0.6875rem; line-height: 1.4; }
+  .site-header-end { flex-shrink: 0; gap: 0.4rem; }
+  .site-header--overlay .site-nav button { padding: 0.4rem 0.3rem 0.3rem; font-size: 0.8125rem; }
+  .account-out { padding: 0.2rem 0.6rem; }
+  .brand { gap: 0.55rem; }
+  .brand-mark, .site-header--overlay .brand-mark, .site-header--overlay.is-solid .brand-mark { width: 2.3rem; height: 2.3rem; }
+}
+/* Phones: the emblem and the short name on one line; the full name in both
+   languages is still the link's label. The name never shrinks under the buttons. */
+@media (max-width: 480px) {
+  .brand-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .brand-short { display: inline; }
+  .brand-en, .site-header--overlay .brand-en { font-size: 1rem; letter-spacing: 0.14em; line-height: 1.2; white-space: nowrap; }
+  .site-header--overlay .brand-ta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+  .site-header--overlay .brand { flex: 0 0 auto; }
+  .site-header--overlay .site-header-inner { gap: 0.5rem; }
+  .site-header--overlay .site-header-end { flex: 0 1 auto; min-width: 0; justify-content: flex-end; }
+}
+/* Signed in, the home bar also carries Workspace and Sign out. On tablets the
+   short name keeps it to one line, where the long name would wrap three times;
+   on the narrowest phones the emblem alone stands for the name. The full name
+   in both languages stays the link's label. */
+@media (min-width: 481px) and (max-width: 900px) {
+  .site-header--overlay.has-account .brand-full,
+  .site-header--overlay.has-account .brand-ta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+  .site-header--overlay.has-account .brand-short { display: inline; }
+  .site-header--overlay.has-account .brand-en { font-size: 1rem; letter-spacing: 0.14em; line-height: 1.2; white-space: nowrap; }
+  .site-header--overlay.has-account .brand { flex: 0 0 auto; }
+}
+@media (max-width: 350px) {
+  .site-header--overlay.has-account .brand-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+.account-out-icon { display: none; width: 1.05rem; height: 1.05rem; }
+/* Narrow phones: Sign out becomes a round exit mark, the same size as the switch */
+@media (max-width: 420px) {
+  .account-out { position: relative; display: inline-grid; place-items: center; width: 2rem; height: 2rem; padding: 0; flex: none; }
+  .account-out-icon { display: block; }
+  .account-out-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .site-header-end { gap: 0.35rem; }
+}
+@media (max-width: 350px) {
+  .brand { gap: 0.4rem; }
+  .brand-mark, .site-header--overlay .brand-mark, .site-header--overlay.is-solid .brand-mark { width: 2rem; height: 2rem; }
+  .brand-en, .site-header--overlay .brand-en { font-size: 0.9375rem; letter-spacing: 0.1em; }
+  .site-header--overlay .site-nav button { padding-left: 0.2rem; padding-right: 0.2rem; }
+}
+
+/* ── English | தமிழ்: one switch for the whole site ── */
+.lang-switch {
+  display: inline-flex; flex-shrink: 0; padding: 2px; border-radius: 999px;
+  border: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.lang-switch button {
+  padding: 0.2rem 0.6rem; border: 0; border-radius: 999px; background: none; cursor: pointer;
+  font: inherit; font-size: 0.75rem; line-height: 1.3; color: inherit; opacity: 0.78;
+  transition: background 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+}
+.lang-switch button[lang="ta"] { font-family: 'Noto Sans Tamil', 'Noto Sans', sans-serif; }
+.lang-switch button:hover { opacity: 1; }
+.lang-switch button[aria-pressed="true"] { opacity: 1; font-weight: 600; background: #f3d48d; color: #2a190a; }
+.site-header--overlay .lang-switch { text-shadow: 0 1px 8px rgba(30, 20, 10, 0.5); }
+.site-header--overlay .lang-switch button[aria-pressed="true"] { text-shadow: none; }
+.site-header--overlay.is-solid .lang-switch button[aria-pressed="true"] { background: var(--gold-soft, #e4b75c); }
+@media (max-width: 600px) {
+  .lang-switch button { padding: 0.18rem 0.45rem; font-size: 0.6875rem; }
+  .lang-switch button[lang="en"] { font-size: 0; }
+  .lang-switch button[lang="en"]::after { content: 'EN'; font-size: 0.6875rem; }
+  .lang-switch--header button[lang="ta"] { font-size: 0; }
+  .lang-switch--header button[lang="ta"]::after { content: 'த'; font-size: 0.75rem; }
+}
+
+/* Tamil is never letter-spaced (it pulls the letters of a word apart) */
+:lang(ta) { letter-spacing: normal !important; }

@@ -1,0 +1,51 @@
+# ── Environments and dependencies ────────────────────────────────────────
+venv/
+env/
+ENV/
+frontend/node_modules/
+
+# ── Build output ─────────────────────────────────────────────────────────
+frontend/dist/
+frontend/dist-ssr/
+
+# ── Python caches and logs ───────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.log
+.pytest_cache/
+
+# ── Secrets: never committed (see backend/.env.example) ──────────────────
+.env
+.env.local
+.env.*.local
+.env.development
+.env.production
+# the frontend's production file holds only the public backend address
+!frontend/.env.production
+
+# ── User data: the account database and its signing secret ───────────────
+backend/data/
+*.db
+*.sqlite3
+
+# ── Datasets and generated output (kept locally) ─────────────────────────
+/data/
+/dataset/
+*.zip
+raw_zips/
+CLEANED DATA SET/
+yolo_dataset/
+outputs/
+debug/
+
+# ── Models: only the two the backend loads are committed ─────────────────
+*.pth
+*.pt
+!models/ancient_tamil_classifier.pth
+!models/best.pt
+
+# ── Editors and operating systems ────────────────────────────────────────
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

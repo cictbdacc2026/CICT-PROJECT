@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Tamil Inscription Reading System: character identification, expert verification and draft translation of Tamil inscriptions." />
+    <title>Tamil Inscription Reading System | Central Institute of Classical Tamil</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%237a1f24'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='white'%3E%E0%AE%A4%3C/text%3E%3C/svg%3E" />
+    <!-- installable on a phone's home screen: the phone site, in its own window -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="theme-color" content="#f6f1e7" />
+    <meta name="apple-mobile-web-app-title" content="Kalvettu" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- the title's face and the body's, served from this site (src/theme/fonts.css) -->
+    <link rel="preload" href="/fonts/noto-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <style>
+      /* until the site's own styles arrive: the phone site's paper, or the 3D walk's sky */
+      html { background: #f6f1e7; }
+      html.boot-sky { background: #3a66a5; }
+    </style>
+    <script>
+      // Which site this visit opens (the same tests as src/siteKind.js and
+      // src/scene.js), so that the 3D walk's two largest files start
+      // downloading alongside the scripts, in the size this device will use.
+      // Nothing is fetched for a phone or a phone-sized window (the phone
+      // site, no 3D), for an administrator, or where the walk would struggle
+      // (the temple site then carries on over its painted sky).
+      (function () {
+        try {
+          var n = navigator, ua = n.userAgent || ''
+          var mq = function (q) { return window.matchMedia && matchMedia(q).matches }
+          var session = JSON.parse(localStorage.getItem('cict_session') || 'null')
+          if (session && session.user && session.user.role === 'admin') return
+          if (/iPhone|iPod|Windows Phone|IEMobile|Opera Mini|BlackBerry/i.test(ua)
+            || (/Mobile/i.test(ua) && !/iPad|Tablet/i.test(ua))
+            || mq('(max-width: 640px)')) return
+          document.documentElement.className += ' boot-sky'
+          var lostAt = Number(sessionStorage.getItem('tirs-scene-lost')) // a loss keeps the scene off for 5 minutes
+          if ((lostAt > 0 && Date.now() - lostAt < 300000) || (n.deviceMemory || 8) <= 2 || (n.hardwareConcurrency || 8) <= 2) return
+          // graphics drawn in software, or none at all: no 3D scene. The
+          // answer is kept for src/scene.js, which would otherwise ask again.
+          var c = document.createElement('canvas'), o = { failIfMajorPerformanceCaveat: true }
+          var gl = c.getContext('webgl2', o) || c.getContext('webgl', o), soft = !gl
+          if (gl) {
+            var info = gl.getExtension('WEBGL_debug_renderer_info')
+            soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''))
+            var lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext()
+          }
+          window.__tirsSoftGL = soft
+          if (soft) return
+          var lite = mq('(pointer: coarse)') || Math.min(innerWidth, innerHeight) < 600
+            || (n.hardwareConcurrency || 8) <= 4 || (n.deviceMemory || 8) <= 4 || !!(n.connection && n.connection.saveData)
+          var add = function (href, as, type) {
+            var l = document.createElement('link')
+            l.rel = 'preload'; l.href = href; l.as = as; l.crossOrigin = 'anonymous'
+            if (type) l.type = type
+            document.head.appendChild(l)
+          }
+          add('/fonts/cormorant-garamond-latin.woff2', 'font', 'font/woff2')
+          add(lite ? '/models/gopuram_s.glb' : '/models/gopuram.glb', 'fetch', 'model/gltf-binary')
+          add(lite ? '/hdri/sky_2k.jpg?v=6' : '/hdri/sky_4k.jpg?v=6', 'image')
+        } catch (e) { /* no storage: the files load with the scene */ }
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
