@@ -6,11 +6,14 @@
 #   - puts the site's code in /opt/cict-inscriptions.
 #
 # Paste this whole file where the provider asks for it while creating the server:
-#   Oracle Cloud   "Show advanced options" → "Management" → "Paste cloud-init script"
-#   AWS            "Advanced details" → "User data"
-#   Google Cloud   "Management" → "Automation" → "Startup script"
-#   Azure          "Advanced" → "Custom data"
-#   DigitalOcean   "Advanced options" → "Add initialization scripts"
+#   Oracle Cloud   "Show advanced options" > "Management" > "Paste cloud-init script"
+#   AWS            "Advanced details" > "User data"
+#   Google Cloud   "Management" > "Automation" > "Startup script"
+#   Azure          "Advanced" > "Custom data"
+#   DigitalOcean   "Advanced options" > "Add initialization scripts"
+#
+# Keep this file plain ASCII: some cloud tools (the Azure CLI) refuse other
+# characters in it.
 #
 # It takes about 5 minutes after the server starts. Then, signed in over SSH:
 #   cat /var/log/cict-setup.log         (ends with "All done")
