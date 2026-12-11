@@ -8,6 +8,7 @@
 #
 #   1. cp backend/.env.example backend/.env      and fill it in
 #   2. cp deploy/site.env.example .env           and fill it in (address, folder)
+#      (or, for both: bash deploy/setup.sh, which asks and writes them)
 #   3. docker compose up -d --build
 #   4. docker compose exec api python backend/selfcheck.py
 #

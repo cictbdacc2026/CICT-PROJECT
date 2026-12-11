@@ -95,6 +95,7 @@ provider's console:
 | Disk | 30 GB or more |
 | Address | A fixed public IPv4 address (called static, reserved or elastic), so the DNS record never has to change |
 | Sign-in | An SSH key, not a password |
+| Initialization script (called cloud-init, user data or startup script) | The whole of `deploy/cloud-init.sh`. At the first start it installs Docker, opens the ports inside the server where the image closes them, and puts the code in `/opt/cict-inscriptions` |
 
 **2. Open the ports.** The provider's firewall is in its console: a *security
 group* (AWS), a *VPC firewall rule* (Google Cloud), a *network security group*
@@ -108,7 +109,8 @@ group* (AWS), a *VPC firewall rule* (Google Cloud), a *network security group*
 | TCP 443 | HTTPS |
 | UDP 443 | HTTP/3, faster on phone networks. Optional: browsers fall back to TCP by themselves |
 
-Oracle's Ubuntu images also block these ports inside the server. On Oracle only:
+Oracle's Ubuntu images also block these ports inside the server.
+`deploy/cloud-init.sh` opens them; without it, on Oracle only:
 
 ```sh
 sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
@@ -132,8 +134,18 @@ To move to the Institute's name later, change `SITE_ADDRESS` and `SITE_URL` in
 `.env`, and `ALLOWED_ORIGINS` and `APP_URL` in `backend/.env`. Then run
 `docker compose up -d --build`.
 
-**4. Install the site**: section 4, from 4.1, signed in over SSH
-(`ssh ubuntu@<the server's address>`).
+**4. Install the site**, signed in over SSH (`ssh ubuntu@<the server's address>`).
+With `deploy/cloud-init.sh`, Docker and the code are already there:
+
+```sh
+tail -n 3 /var/log/cict-setup.log     # "All done" (about 5 minutes after the start)
+cd /opt/cict-inscriptions
+bash deploy/setup.sh                  # asks for the settings (section 4.3)
+docker compose up -d --build          # then section 4.4 and 4.5
+```
+
+If `docker` answers "permission denied", sign out and in again. Without the
+script: section 4, from 4.1.
 
 ### 3.1 A free server for a trial: Oracle Cloud Always Free
 
@@ -149,11 +161,16 @@ internet before the Institute's server is ready. The limits as of December
    - image: *Canonical Ubuntu 24.04*;
    - shape: *Ampere VM.Standard.A1.Flex*, 2 OCPUs and 12 GB;
    - your SSH public key;
-   - boot volume: 50 GB.
+   - boot volume: 50 GB;
+   - *Show advanced options → Management → Paste cloud-init script*: the whole
+     of `deploy/cloud-init.sh`.
 
    "Out of capacity" means Oracle has no free Arm servers there at that
    moment: try another availability domain, or try again later.
-3. Then steps 2 to 4 above: the security list, and the `iptables` lines.
+3. **Networking → Virtual cloud networks →** the server's network **→ Security
+   Lists → Default Security List → Add Ingress Rules**: source `0.0.0.0/0`,
+   TCP, destination port `80,443`; and again for UDP, port `443`.
+4. Then steps 3 and 4 above: the name, and the install.
 
 What to expect from it:
 
@@ -223,6 +240,12 @@ Without git, copy the project folder over (for example with `scp` or a USB
 drive). The `models` folder must come with it.
 
 ### 4.3 Settings
+
+The easy way: `bash deploy/setup.sh` asks for the site's address, the
+administrator, the Gemini key and the email account, explains each, and
+writes both files below (readable by you only). Run it again to change them.
+
+Or by hand:
 
 ```sh
 cp backend/.env.example backend/.env
