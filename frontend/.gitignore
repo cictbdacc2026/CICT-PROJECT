@@ -13,3 +13,8 @@ node_modules
 !.vscode/extensions.json
 .idea
 .DS_Store
+
+# browser tests (npm run test:e2e)
+test-results/
+playwright-report/
+blob-report/

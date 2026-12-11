@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
+import { reportError } from '../../shell/reportError'
 import { Canvas, useThree } from '@react-three/fiber'
 import { fontsReady } from './canvasArt'
 import World from './World'
@@ -38,7 +39,11 @@ export default function Stage3D({ rail, reduced, pointer, anchors, lang, paused,
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       camera={{ fov: 50, near: 0.1, far: 1200, position: [0, 9, 60] }}
       onCreated={({ gl }) => {
-        gl.domElement.addEventListener('webglcontextlost', () => { if (mounted.current) lost.current?.() }, { once: true })
+        gl.domElement.addEventListener('webglcontextlost', () => {
+          if (!mounted.current) return
+          reportError('webgl', `The 3D scene lost its graphics context (quality ${TIER}, ${dpr}x${shadow ? `, shadows ${shadow}` : ''})`)
+          lost.current?.()
+        }, { once: true })
       }}
       data-quality={`${TIER} ${dpr} ${shadow ? `shadows ${shadow}${every > 1 ? `/${every}` : ''}` : 'no-shadows'}`}
       onPointerMove={e => {

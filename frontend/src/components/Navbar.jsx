@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { useLang } from '../i18n'
 import { SITE } from '../site'
 import LangSwitch from './LangSwitch'
+
+// the account panel comes in a file of its own, fetched when it is first opened
+const AccountDialog = lazy(() => import('../account/AccountDialog'))
 
 // On the home page the header is only the institution's name, laid over the
 // 3D sky; it compacts as the journey scrolls (driven by --tj-r) and turns
@@ -27,12 +30,22 @@ function useJourneyPassed(active) {
 
 function Account({ session, onSignOut }) {
   const { t } = useLang()
+  const [open, setOpen] = useState(false)
   if (!session?.user) return null
   const out = t('Sign out', 'வெளியேறு')
-  // On the narrowest phones the words give way to an exit mark; the label stays.
+  const name = session.user.name || ''
+  // The name opens the account panel (password, data, deleting the account).
+  // Below a wide screen the name gives way to its initial; on the narrowest
+  // phones Sign out becomes an exit mark. Both keep their labels.
   return (
     <div className="account">
-      <span className="account-name" title={session.user.email}>{session.user.name}</span>
+      <button type="button" className="account-me" aria-haspopup="dialog" aria-expanded={open}
+        aria-label={t(`Your account: ${name}`, `உங்கள் கணக்கு: ${name}`)} title={session.user.email} onClick={() => setOpen(true)}
+        onPointerEnter={() => import('../account/AccountDialog')}>
+        <span className="account-avatar" aria-hidden="true">{name.trim().charAt(0).toUpperCase() || '?'}</span>
+        <span className="account-name" aria-hidden="true">{name}</span>
+      </button>
+      {open && <Suspense fallback={null}><AccountDialog onClose={() => setOpen(false)} /></Suspense>}
       <button type="button" className="account-out" onClick={onSignOut} aria-label={out} title={out}>
         <svg className="account-out-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
           <path d="M8 3.5H4.5v13H8M12.5 6.5 16 10l-3.5 3.5M16 10H7.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -142,6 +155,8 @@ export default function Navbar({ activePage, setActivePage, session, onSignOut }
     ['memory', t('Correction memory', 'சேமித்த திருத்தங்கள்')],
     ['dataset', t('Training data', 'பயிற்சித் தரவு')],
     ['users', t('Access', 'அணுகல்')],
+    ['reports', t('Reports', 'புகார்கள்')],
+    ['system', t('System', 'அமைப்பு')],
   ]
   // the administrators' bar: the pale stone the reader sees at the wall
   return (

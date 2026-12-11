@@ -231,14 +231,29 @@ function Anchors({ rail, anchors }) {
 // Real sky: Poly Haven "Kloofendal 48d Partly Cloudy (Pure Sky)", CC0. The one
 // image is both the visible sky and, prefiltered, the light reflected by surfaces.
 const base = import.meta.env.BASE_URL
+// Marked as an sRGB sky in useTexture's onLoad, which runs before drei sends
+// the texture to the GPU. Set any later and the first upload reads the colours
+// as linear: the sky comes out pale on a fresh load and deep blue only after a
+// remount (when the cached texture already carries the setting).
+const asSky = t => {
+  t.mapping = THREE.EquirectangularReflectionMapping
+  t.colorSpace = THREE.SRGBColorSpace
+}
 function Environment() {
   const { gl, scene } = useThree()
-  const sky = useTexture(`${base}hdri/${LITE ? 'sky_2k' : 'sky_4k'}.jpg?v=6`)
+  const sky = useTexture(`${base}hdri/${LITE ? 'sky_2k' : 'sky_4k'}.jpg?v=7`, asSky)
   useEffect(() => {
-    sky.mapping = THREE.EquirectangularReflectionMapping
-    sky.colorSpace = THREE.SRGBColorSpace
+    // The light the surfaces take from the sky is worked out from the image's
+    // stored values read as they are (linear), the light the stone, lamps and
+    // exposure were set under. Read as the sRGB colours they are, they light
+    // the temple a fifth darker and bluer. This copy is needed only while the
+    // light is worked out, and is let go of straight after.
+    const light = new THREE.Texture(sky.image)
+    light.mapping = THREE.EquirectangularReflectionMapping
+    light.needsUpdate = true
     const pmrem = new THREE.PMREMGenerator(gl)
-    const env = pmrem.fromEquirectangular(sky).texture
+    const env = pmrem.fromEquirectangular(light).texture
+    light.dispose()
     scene.environment = env
     scene.background = sky
     // turned so the sun's halo sits behind the visitor, not behind the title

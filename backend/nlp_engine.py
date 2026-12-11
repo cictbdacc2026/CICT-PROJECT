@@ -3,6 +3,9 @@ import re
 from pathlib import Path
 from typing import List
 
+import logging
+log = logging.getLogger("epigraphy.nlp")
+
 # ─────────────────────────────────────────────
 #  PATHS
 # ─────────────────────────────────────────────
@@ -18,16 +21,16 @@ class NLPEngine:
         
     def load_model(self):
         if not NGRAM_PATH.exists():
-            print(f"[NLP] Warning: Bigram model not found at {NGRAM_PATH}. NLP Engine will fall back to naive selection.")
+            log.warning(f"[NLP] Bigram model not found at {NGRAM_PATH}. NLP Engine will fall back to naive selection.")
             return
             
         try:
             with open(NGRAM_PATH, "r", encoding="utf-8") as f:
                 self.bigram_probs = json.load(f)
             self.is_loaded = True
-            print("[NLP] Successfully loaded Tamil Mathematical Bigram Model.")
+            log.info("[NLP] Successfully loaded Tamil Mathematical Bigram Model.")
         except Exception as e:
-            print(f"[NLP] Error loading bigram model: {e}")
+            log.error(f"[NLP] Error loading bigram model: {e}")
 
     def get_log_prob(self, char1: str, char2: str) -> float:
         """

@@ -1,40 +1,110 @@
 """
 Ancient Tamil Inscription Translator — FastAPI Backend
-Endpoints:
+Endpoints (the main ones; /docs lists all when API docs are on):
     GET  /health        — liveness check
+    POST /detect-lines  — the lines of an inscription photo
     POST /translate     — full segmentation + classification pipeline
-    POST /segment-only  — segmentation only (no classification)
+    POST /refine-ai     — word division and translation by the language model
+    POST /segment-only  — segmentation only (no classification, administrators)
+    /auth/...           — accounts and sign-in (auth.py)
+    /reports            — "this reading is wrong" reports (reports.py)
+
+Settings (backend/.env or the host's environment; see .env.example):
+    APP_ENV=production      turns off the API docs and warns about unsafe settings
+    ALLOWED_ORIGINS         the website addresses allowed to call this API, comma-separated
+    MAX_UPLOAD_MB           largest photo accepted (default 15)
+    MAX_IMAGE_PIXELS        largest photo accepted in pixels (default 60 million)
+    INFERENCE_QUEUE         readings allowed to wait at once before "busy" (default 6)
+    TORCH_THREADS           processor cores one reading uses (default: all, at most 8)
+    WARM_UP=0               skip the practice reading at start-up
+    LOG_LEVEL               INFO by default; DEBUG shows the segmentation details
+    SENTRY_DSN              optional: send errors to Sentry (pip install sentry-sdk)
 """
 
 import io
 import asyncio
-import traceback
 import hashlib
 import json
+import logging
 import os
+import re
+import shutil
+import threading
+import time
 import urllib.parse
+import uuid
 import sys
 import gc
 from pathlib import Path
 from typing import List, Optional, Dict
 
+_BACKEND_DIR = Path(__file__).resolve().parent
+
+# backend/.env (or the project root's) before any setting is read
+try:
+    from dotenv import load_dotenv
+    for _env_file in (_BACKEND_DIR / ".env", _BACKEND_DIR.parent / ".env"):
+        if _env_file.exists():
+            load_dotenv(_env_file)
+            break
+except ImportError:
+    pass
+
+logging.basicConfig(
+    level=os.environ.get("LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
+)
+log = logging.getLogger("epigraphy")
+
+APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
+IS_PRODUCTION = APP_ENV == "production"
+
+# The largest photo accepted. OpenCV reads its pixel limit when it loads, so
+# this is set before cv2 is imported; a bigger picture is refused, not decoded.
+MAX_UPLOAD_BYTES = int(float(os.environ.get("MAX_UPLOAD_MB", "15")) * 1024 * 1024)
+MAX_IMAGE_PIXELS = int(os.environ.get("MAX_IMAGE_PIXELS", "60000000"))
+os.environ["OPENCV_IO_MAX_IMAGE_PIXELS"] = str(MAX_IMAGE_PIXELS)
+# The letter-finding library must not install packages by itself while the server runs
+os.environ.setdefault("YOLO_AUTOINSTALL", "false")
+
+
+
+def _cpu_budget() -> int:
+    """The processor cores this server may use, a container's CPU limit included."""
+    n = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+    try:  # docker run --cpus / compose "cpus:" (cgroup v2)
+        with open("/sys/fs/cgroup/cpu.max") as f:
+            quota, period = f.read().split()[:2]
+        if quota != "max":
+            n = min(n, max(1, int(quota) // int(period)))
+    except (OSError, ValueError):
+        pass
+    return max(1, n)
+
+
+# Cores one reading uses. Readings take turns (see run_model), so one reading
+# may use several cores: measured on the inscription test photo, 1 core took
+# 71 s, 4 cores 22 s and 8 cores 18 s, with the same letters every time.
+# More than 8 gains almost nothing.
+TORCH_THREADS = max(1, int(os.environ.get("TORCH_THREADS") or min(8, _cpu_budget())))
+for _var in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+    os.environ[_var] = str(TORCH_THREADS)   # before torch and numpy load
+
 import torch
-# Force PyTorch single-thread execution & disable autograd to reduce RAM footprint by 60%
-torch.set_num_threads(1)
+# These two settings belong to each thread: they are set again in the thread
+# that runs the readings (see _MODEL_THREAD).
+torch.set_num_threads(TORCH_THREADS)
 torch.set_grad_enabled(False)
-os.environ["OMP_NUM_THREADS"] = "1"
-os.environ["MKL_NUM_THREADS"] = "1"
-os.environ["OPENBLAS_NUM_THREADS"] = "1"
 
 import cv2
 import uvicorn
 import numpy as np
-from fastapi import FastAPI, File, Form, UploadFile, HTTPException, Depends
+from fastapi import FastAPI, File, Form, UploadFile, HTTPException, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
 # Guarantee backend directory is in sys.path when launching from root or child directories
-_BACKEND_DIR = Path(__file__).resolve().parent
 if str(_BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(_BACKEND_DIR))
 
@@ -43,9 +113,24 @@ import segmentation
 import line_finder
 import classifier
 from nlp_engine import nlp_engine
-from gemini_engine import gemini_epigraphic_refine
+from gemini_engine import gemini_epigraphic_refine, is_gemini_enabled
+import activity
 import auth
-from auth import current_user, require_admin
+import reports
+import usage
+from guard import RequestGuard
+from auth import client_ip, current_user, require_admin
+
+# ── Error reporting to Sentry (optional, free tier) ──
+_SENTRY_DSN = os.environ.get("SENTRY_DSN", "").strip()
+if _SENTRY_DSN:
+    try:
+        import sentry_sdk
+        sentry_sdk.init(dsn=_SENTRY_DSN, environment=APP_ENV, send_default_pii=False,
+                        max_request_body_size="never", traces_sample_rate=0.0)  # no bodies: no passwords, no photos
+        log.info("Errors are reported to Sentry.")
+    except ImportError:
+        log.warning("SENTRY_DSN is set but sentry-sdk is not installed (pip install sentry-sdk).")
 
 # ── Aksharamukha transliteration (optional — graceful fallback if missing) ──
 try:
@@ -68,67 +153,66 @@ _UNKNOWN_CLASS = "அறியப்படாதது"
 # ─────────────────────────────────────────────
 #  APP SETUP
 # ─────────────────────────────────────────────
+_DOCS_ON = os.environ.get("ENABLE_API_DOCS", "0" if IS_PRODUCTION else "1").strip().lower() in ("1", "true", "yes")
 app = FastAPI(
     title="Ancient Tamil Inscription Translator",
     description="Segments and classifies ancient Tamil inscription images.",
-    version="1.0.0",
+    version="2.0.0",
+    docs_url="/docs" if _DOCS_ON else None,
+    redoc_url="/redoc" if _DOCS_ON else None,
+    openapi_url="/openapi.json" if _DOCS_ON else None,
 )
 app.include_router(auth.router)
+app.include_router(reports.router)
+app.include_router(activity.build_router(current_user, require_admin, client_ip))
 
+
+def _allowed_origins() -> List[str]:
+    raw = os.environ.get("ALLOWED_ORIGINS", "").strip()
+    if not raw:
+        if IS_PRODUCTION:
+            log.warning("ALLOWED_ORIGINS is not set: any website may call this API. "
+                        "Set it to the site's address, e.g. https://inscriptions.example.org")
+        return ["*"]
+    return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
+
+
+# Added first, so it runs inside CORS (the last added middleware is the outermost)
+app.add_middleware(RequestGuard, max_body=MAX_UPLOAD_BYTES + 256 * 1024,
+                   too_large=f"The photo is too large. Send one under {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
+    allow_origins=_allowed_origins(),
+    allow_origin_regex=os.environ.get("ALLOWED_ORIGIN_REGEX") or None,
+    allow_credentials=False,  # the session travels in the Authorization header, not in cookies
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
-    expose_headers=["*"],
+    expose_headers=["X-Request-ID", "Retry-After", "X-Limit"],
+    max_age=86400,
 )
-
-@app.middleware("http")
-async def add_cors_headers(request, call_next):
-    origin = request.headers.get("origin", "*")
-    if request.method == "OPTIONS":
-        from fastapi.responses import Response
-        response = Response(status_code=200)
-        response.headers["Access-Control-Allow-Origin"] = origin
-        response.headers["Access-Control-Allow-Methods"] = "*"
-        response.headers["Access-Control-Allow-Headers"] = "*"
-        response.headers["Access-Control-Max-Age"] = "86400"
-        return response
-    
-    try:
-        response = await call_next(request)
-    except Exception as exc:
-        from fastapi.responses import JSONResponse
-        response = JSONResponse(
-            status_code=500,
-            content={"detail": f"Server error: {str(exc)}"}
-        )
-    
-    response.headers["Access-Control-Allow-Origin"] = origin
-    response.headers["Access-Control-Allow-Methods"] = "*"
-    response.headers["Access-Control-Allow-Headers"] = "*"
-    return response
-
-from fastapi.responses import JSONResponse
-
-@app.exception_handler(Exception)
-async def global_exception_handler(request, exc):
-    origin = request.headers.get("origin", "*")
-    return JSONResponse(
-        status_code=500,
-        content={"detail": f"Internal Server Error: {str(exc)}"},
-        headers={
-            "Access-Control-Allow-Origin": origin,
-            "Access-Control-Allow-Methods": "*",
-            "Access-Control-Allow-Headers": "*",
-        }
-    )
 
 # ─────────────────────────────────────────────
 #  MEMORY DATABASE (VECTOR SIMILARITY)
 # ─────────────────────────────────────────────
-MEMORY_FILE = "corrections_memory.json"
+def _state_file(setting: str, bundled: Path) -> str:
+    """Where a file the administrators' tools keep changing is kept. By default the
+    copy next to this code; with the setting (e.g. on a container's data volume, so
+    it survives a rebuild) there, starting from the bundled copy the first time."""
+    chosen = os.environ.get(setting, "").strip()
+    if not chosen:
+        return str(bundled)
+    target = Path(chosen)
+    if not target.exists() and bundled.exists():
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(bundled, target)
+            log.info("%s: started from the bundled %s", setting, bundled.name)
+        except OSError as e:
+            log.warning("%s: could not copy the bundled %s (%s)", setting, bundled.name, type(e).__name__)
+    return str(target)
+
+
+MEMORY_FILE = _state_file("CORRECTIONS_MEMORY_PATH", _BACKEND_DIR / "corrections_memory.json")
 correction_memory = []
 _last_features = {}  # Cache to hold features for the /remember endpoint
 
@@ -152,11 +236,11 @@ def save_memory():
             json.dump(correction_memory, f, ensure_ascii=False)
         os.replace(tmp_path, MEMORY_FILE)
     except Exception as e:
-        print(f"Error saving memory: {e}")
+        log.error("Error saving memory: %s", e)
 
 load_memory()
 
-USER_BOXES_PATH = os.path.join(os.path.dirname(__file__), "user_boxes.json")
+USER_BOXES_PATH = _state_file("USER_BOXES_PATH", _BACKEND_DIR / "user_boxes.json")
 user_boxes_db = {}
 
 def load_user_boxes():
@@ -175,7 +259,7 @@ def save_user_boxes():
             json.dump(user_boxes_db, f, ensure_ascii=False, indent=2)
         os.replace(tmp_path, USER_BOXES_PATH)
     except Exception as e:
-        print(f"Error saving user boxes: {e}")
+        log.error("Error saving user boxes: %s", e)
 
 load_user_boxes()
 
@@ -200,7 +284,7 @@ def get_user_boxes_for_image(img_hash: str, filename: str):
     """
     # 1. Match by MD5 Image Content Hash
     if img_hash and img_hash in user_boxes_db:
-        print(f"[CACHE MATCH] Matched saved layout by MD5 Content Hash: {img_hash[:8]}...")
+        log.info("Saved layout matched by content hash %s", img_hash[:8])
         val = user_boxes_db[img_hash]
         return val.get("boxes", val) if isinstance(val, dict) else val
 
@@ -286,7 +370,7 @@ def apply_ugsm_auto_segmentation(model_regions: List[Dict], image: np.ndarray) -
                         for mem in reversed(correction_memory):
                             sim = cosine_similarity(mfeat, mem["vector"])
                             if sim >= 0.88 and mem["modern_tamil"] != "__IGNORE__":
-                                print(f"[UGSM] Auto-merged over-segmented boxes {curr['id']}+{nxt['id']} → '{mem['modern_tamil']}' (sim={sim:.2f})")
+                                log.debug("UGSM merged boxes %s+%s (sim=%.2f)", curr['id'], nxt['id'], sim)
                                 result_regions.append({
                                     "id": curr["id"],
                                     "x": mx, "y": my, "w": mw, "h": mh,
@@ -317,11 +401,44 @@ def root():
 async def _warmup():
     auth.init_db()
     auth.ensure_admin()
+    activity.record("server.started", detail=os.environ.get("APP_VERSION", "").strip())
+    if IS_PRODUCTION and not os.environ.get("JWT_SECRET", "").strip():
+        log.warning("JWT_SECRET is not set: sign-in tokens use a key kept in backend/data. "
+                    "Set JWT_SECRET so sessions survive a redeploy.")
+    if not is_gemini_enabled():
+        log.warning("GEMINI_API_KEY is not set: visitors get the letters, without translations.")
     try:
         classifier._ensure_loaded()
-        print("[INFO] Model loaded successfully at startup.")
+        log.info("Model loaded successfully at startup.")
     except FileNotFoundError as e:
-        print(f"[WARN] Model not available at startup: {e}")
+        log.warning("Model not available at startup: %s", e)
+    if os.environ.get("WARM_UP", "1").strip() != "0":
+        _MODEL_THREAD.submit(_warm_up_models)
+    else:
+        _models_ready.set()
+
+
+# Set once the reading models have done their first reading (see _warm_up_models)
+_models_ready = threading.Event()
+
+
+def _warm_up_models() -> None:
+    """One small reading right after start, in the background, so that the first
+    visitor's reading is not the slow one: the models settle on their first run,
+    which takes about ten seconds longer than any run after it. It runs in the
+    model thread, so a visitor who reads meanwhile simply waits for it to finish."""
+    try:
+        img = np.full((360, 1100, 3), 228, np.uint8)
+        cv2.putText(img, "KALVETTU", (40, 240), cv2.FONT_HERSHEY_SIMPLEX, 4, (40, 40, 40), 12)
+        ok, buf = cv2.imencode(".jpg", img)
+        started = time.perf_counter()
+        line_finder.find_lines(segmentation._YOLO_MODEL, img)
+        _translate_pipeline(buf.tobytes(), "warm-up.jpg", "smart", 4, None, False, None)
+        log.info("Reading models ready (first reading took %.1f s).", time.perf_counter() - started)
+    except Exception:
+        log.warning("The warm-up reading failed: readings may fail too. See the error below.", exc_info=True)
+    finally:
+        _models_ready.set()
 
 
 # ─────────────────────────────────────────────
@@ -384,13 +501,86 @@ class SegmentResponse(BaseModel):
 # ─────────────────────────────────────────────
 #  HELPERS
 # ─────────────────────────────────────────────
+_TOO_LARGE = (f"The photo is too large. Send one under {MAX_UPLOAD_BYTES // (1024 * 1024)} MB "
+              f"and {MAX_IMAGE_PIXELS // 1_000_000} megapixels.")
+
+
+async def read_photo(file: UploadFile) -> bytes:
+    """The uploaded photo's bytes, refused (413) past MAX_UPLOAD_MB."""
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail=_TOO_LARGE)
+    if not data:
+        raise HTTPException(status_code=400, detail="The photo is empty. Choose it again.")
+    return data
+
+
 def _decode_image(data: bytes) -> np.ndarray:
     """Decode raw bytes into a BGR OpenCV image."""
+    # the size is read from the file's header first: a huge picture is refused
+    # before memory is spent decoding it
+    try:
+        from PIL import Image
+        with Image.open(io.BytesIO(data)) as im:
+            w, h = im.size
+        if w * h > MAX_IMAGE_PIXELS:
+            raise HTTPException(status_code=413, detail=_TOO_LARGE)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        if type(exc).__name__ == "DecompressionBombError":
+            raise HTTPException(status_code=413, detail=_TOO_LARGE)
     arr = np.frombuffer(data, np.uint8)
     img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
     if img is None:
-        raise HTTPException(status_code=400, detail="Could not decode image.")
+        raise HTTPException(status_code=400, detail="This file could not be opened as a photo. "
+                                                    "Use a JPEG, PNG or WebP picture.")
     return img
+
+
+# ── Model runs, one at a time ──
+# Every model run (readings, line finding, the admin tools, the warm-up) goes to
+# one dedicated thread, so runs take turns: the letter finder (YOLO) and the
+# classifier must not run from two threads at once, and one run using all its
+# cores finishes sooner than two side by side. PyTorch keeps its core count and
+# gradient switch per thread, so they are set once, in that thread. The server
+# keeps answering everything else meanwhile; with INFERENCE_QUEUE runs already
+# waiting, the visitor is asked to try again shortly instead of waiting long.
+from concurrent.futures import ThreadPoolExecutor
+
+
+def _model_thread_setup() -> None:
+    torch.set_num_threads(TORCH_THREADS)
+    torch.set_grad_enabled(False)
+
+
+_MODEL_THREAD = ThreadPoolExecutor(max_workers=1, thread_name_prefix="reading",
+                                   initializer=_model_thread_setup)
+_INFER_QUEUE_MAX = max(1, int(os.environ.get("INFERENCE_QUEUE", "6")))
+_infer_waiting = 0  # changed only on the event loop
+
+# what the administrators' System page shows about the models (activity.py)
+activity.model_status = lambda: {
+    "loaded": classifier.is_model_loaded(),
+    "ready": _models_ready.is_set(),
+    "threads": TORCH_THREADS,
+    "cores": _cpu_budget(),
+    "waiting": _infer_waiting,
+    "queue_limit": _INFER_QUEUE_MAX,
+}
+
+
+async def run_model(fn, *args, **kwargs):
+    global _infer_waiting
+    if _infer_waiting >= _INFER_QUEUE_MAX:
+        raise HTTPException(status_code=503, headers={"Retry-After": "30"},
+                            detail="Many people are reading inscriptions right now. Please try again in a minute.")
+    _infer_waiting += 1
+    try:
+        return await asyncio.get_running_loop().run_in_executor(
+            _MODEL_THREAD, lambda: fn(*args, **kwargs))
+    finally:
+        _infer_waiting -= 1
 
 
 def _build_sentence(words: List[WordResult]) -> str:
@@ -416,26 +606,40 @@ async def health():
         num_classes = classifier.get_num_classes() if loaded else 28
     except Exception:
         num_classes = 28
+    try:
+        with auth._db() as conn:
+            conn.execute("SELECT 1")
+        db_ok = True
+    except Exception:
+        db_ok = False
     return {
-        "status":       "ok",
+        "status":       "ok" if db_ok else "degraded",
         "model_loaded": loaded,
+        "models_ready": _models_ready.is_set(),
         "classes":      num_classes,
+        "database":     db_ok,
+        "translation":  is_gemini_enabled(),
     }
 
 
 @app.post("/detect-lines", dependencies=[Depends(current_user)])
-async def detect_lines(file: UploadFile = File(...)):
+async def detect_lines(file: UploadFile = File(...), user: Dict = Depends(current_user)):
     """
     The lines of the inscription, top to bottom, for the visitor to choose from.
     Each line is its course y = a + b·x, its extent x0…x1, how far its letters
     reach above and below the course (up, down) and its outline (pts).
     """
-    image = _decode_image(await file.read())
+    usage.check(user, "read")
+    image = _decode_image(await read_photo(file))
     img_h, img_w = image.shape[:2]
     try:
-        lines = await asyncio.to_thread(line_finder.find_lines, segmentation._YOLO_MODEL, image)
+        lines = await run_model(line_finder.find_lines, segmentation._YOLO_MODEL, image)
+    except HTTPException:
+        raise
     except Exception:
-        raise HTTPException(status_code=500, detail=f"Line detection error:\n{traceback.format_exc()}")
+        log.exception("Line detection failed")
+        raise HTTPException(status_code=500, detail="The lines of this photo could not be found. "
+                                                    "Try again, or choose the area yourself.")
     return {
         "width": img_w,
         "height": img_h,
@@ -497,6 +701,7 @@ async def translate(
     custom_boxes_json: str = Form(None),
     is_region_crop: str = Form("false"),
     selection_json: str = Form(None),
+    user: Dict = Depends(current_user),
 ):
     """
     Full pipeline: segment inscription → classify each region.
@@ -514,21 +719,45 @@ async def translate(
         except ValueError:
             raise HTTPException(status_code=400, detail="The selection could not be read.")
     is_region_active = str(is_region_crop).lower().strip() in ("true", "1", "yes")
+    custom_boxes = None
+    if custom_boxes_json:
+        try:
+            custom_boxes = json.loads(custom_boxes_json)
+            if not isinstance(custom_boxes, list):
+                raise ValueError
+        except ValueError:
+            raise HTTPException(status_code=400, detail="The boxes could not be read.")
 
-    # ── 1. Read & decode image ──────────────────────────────────────────
-    raw   = await file.read()
+    usage.check(user, "read")
+    raw = await read_photo(file)
+    fname = getattr(file, "filename", None)
+    started = time.perf_counter()
+    try:
+        result = await run_model(_translate_pipeline, raw, fname, mode, merge_gap, custom_boxes, is_region_active, selection)
+    except HTTPException:
+        raise  # busy, or a photo that can't be read: not the models failing
+    except Exception:
+        activity.reading_done(time.perf_counter() - started, ok=False)
+        raise
+    activity.reading_done(time.perf_counter() - started, ok=True)
+    usage.add(user, "read")
+    return result
+
+
+def _translate_pipeline(raw: bytes, fname: Optional[str], mode: str, merge_gap: int,
+                        custom_boxes: Optional[List[Dict]], is_region_active: bool,
+                        selection: Optional[Dict]) -> "TranslateResponse":
+    """The reading itself. Runs in a worker thread, one reading at a time (see run_model)."""
+    # ── 1. Decode image ─────────────────────────────────────────────────
     img_hash = compute_image_hash(raw)
     image = _decode_image(raw)
-    
     img_h, img_w = image.shape[:2]
 
     # ── 2. Segment ──────────────────────────────────────────────────────
     try:
-        fname = getattr(file, "filename", None)
         saved_boxes = get_user_boxes_for_image(img_hash, fname)
 
-        if custom_boxes_json:
-            custom_boxes = json.loads(custom_boxes_json)
+        if custom_boxes is not None:
             raw_regions = []
             for i, box in enumerate(custom_boxes):
                 x, y, w, h = int(box["x"]), int(box["y"]), int(box["w"]), int(box["h"])
@@ -546,17 +775,17 @@ async def translate(
             # Fresh AI model segmentation is ALWAYS executed as base: the whole
             # image, or only the lines and regions the visitor chose
             if selection:
-                model_regions = await asyncio.to_thread(_segment_selection, image, selection, mode, merge_gap)
+                model_regions = _segment_selection(image, selection, mode, merge_gap)
                 if not model_regions:
                     raise HTTPException(status_code=422, detail="No characters were found in the chosen lines or regions.")
             else:
-                model_regions = await asyncio.to_thread(segment_words, image, mode, merge_gap)
+                model_regions = segment_words(image, mode, merge_gap)
             # Universal Glyph Segmentation Memory (UGSM) Auto-Merge/Split
             model_regions = apply_ugsm_auto_segmentation(model_regions, image)
             
             # Character-level delta overlay: If user saved custom boxes for this full image, overlay ONLY matching user character edits
             if saved_boxes and not is_region_active and not selection:
-                print(f"[TRANSLATE] Merging {len(saved_boxes)} user character box deltas onto fresh model segmentation...")
+                log.info("Merging %d saved character boxes onto the fresh segmentation", len(saved_boxes))
                 merged_list = []
                 for fr in model_regions:
                     fx, fy, fw, fh = fr["x"], fr["y"], fr["w"], fr["h"]
@@ -609,10 +838,9 @@ async def translate(
     except HTTPException:
         raise
     except Exception:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Segmentation error:\n{traceback.format_exc()}"
-        )
+        log.exception("Segmentation failed")
+        raise HTTPException(status_code=500, detail="The letters in this photo could not be separated. "
+                                                    "Try again, or choose a smaller area.")
 
     if len(regions) == 0:
         h, w = image.shape[:2]
@@ -674,10 +902,8 @@ async def translate(
             regions = [regions[i] for i in valid_indices]
             results = [results[i] for i in valid_indices]
     except Exception:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Classification error:\n{traceback.format_exc()}"
-        )
+        log.exception("Classification failed")
+        raise HTTPException(status_code=500, detail="The letters could not be read this time. Please try again.")
 
     # ── 3.5. NLP Contextual Disambiguation ───────────────────────────────
     # Group results by line
@@ -849,9 +1075,9 @@ async def translate(
 
 
 class RefineRequest(BaseModel):
-    raw_characters: List[str]
-    alternative_sentences: Optional[List[str]] = []
-    line_groups: Optional[List[Dict]] = []
+    raw_characters: List[str] = Field(max_length=4000)
+    alternative_sentences: Optional[List[str]] = Field(default=[], max_length=50)
+    line_groups: Optional[List[Dict]] = Field(default=[], max_length=400)
 
 
 class RefineResponse(BaseModel):
@@ -866,15 +1092,26 @@ class RefineResponse(BaseModel):
     roman_sentence: str = ""
 
 
-@app.post("/refine-ai", response_model=RefineResponse, dependencies=[Depends(current_user)])
-async def refine_ai_endpoint(req: RefineRequest):
+@app.post("/refine-ai", response_model=RefineResponse)
+async def refine_ai_endpoint(req: RefineRequest, user: Dict = Depends(current_user)):
     """
-    On-demand endpoint triggered when the user clicks '✨ Refine & Analyze with AI'.
-    Analyzes raw characters and line groups to produce structured per-line epigraphic translations.
+    Word division and translation of the letters read, by the language model.
+    The same letters again get the answer already made (no limit used, no wait);
+    otherwise the account's daily limit applies (usage.py).
     """
+    key = usage.cache_key({"raw": req.raw_characters, "alts": req.alternative_sentences or [],
+                           "lines": req.line_groups or []})
+    cached = await asyncio.to_thread(usage.cache_get, key)
+    if cached is not None:
+        return RefineResponse(**cached)
+    usage.check(user, "ai")
+    if not is_gemini_enabled():
+        raise HTTPException(status_code=503, detail="Translation is not available on this server right now. "
+                                                    "The letters were read.")
     res = await asyncio.to_thread(gemini_epigraphic_refine, req.raw_characters, req.alternative_sentences, req.line_groups)
     if not res or "full_sentence" not in res:
-        raise HTTPException(status_code=500, detail="AI Refinement unavailable or failed.")
+        raise HTTPException(status_code=503, headers={"Retry-After": "60"},
+                            detail="Translation is busy right now. The letters were read; try the translation again in a minute.")
         
     refined_sentence = res["full_sentence"]
     modern_sentence = res.get("modern_tamil_sentence", refined_sentence)
@@ -886,7 +1123,7 @@ async def refine_ai_endpoint(req: RefineRequest):
     alts = res.get("alternative_readings", [])[:10]
     roman = _to_roman(refined_sentence)
     
-    return RefineResponse(
+    answer = RefineResponse(
         ai_refined_sentence=refined_sentence,
         modern_tamil_sentence=modern_sentence,
         english_translation=eng_trans,
@@ -897,6 +1134,9 @@ async def refine_ai_endpoint(req: RefineRequest):
         alternative_sentences=alts,
         roman_sentence=roman
     )
+    usage.add(user, "ai")
+    await asyncio.to_thread(usage.cache_put, key, answer.model_dump())
+    return answer
 
 
 class RememberRequest(BaseModel):
@@ -934,10 +1174,7 @@ async def classify_crop(
     """
     Classifies a manually drawn bounding box crop and saves it to user_boxes.json.
     """
-    raw = await file.read()
-    image = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
-    if image is None:
-        raise HTTPException(status_code=400, detail="Invalid image file")
+    image = _decode_image(await read_photo(file))
 
     ih, iw = image.shape[:2]
     x1 = max(0, x)
@@ -950,7 +1187,7 @@ async def classify_crop(
     else:
         crop = image[y1:y2, x1:x2]
 
-    results = classifier.classify_batch([crop])
+    results = await run_model(classifier.classify_batch, [crop])
     res = results[0]
 
     # Automatically save newly drawn box shape & feature vector into memory!
@@ -1003,7 +1240,7 @@ async def save_final_segmentation(req: SaveSegmentationRequest):
     user_boxes_db[fname] = clean_boxes
     if req.img_hash:
         user_boxes_db[req.img_hash] = clean_boxes
-        print(f"[SAVE] Indexed {len(clean_boxes)} custom boxes under MD5 hash {req.img_hash[:8]}...")
+        log.info("Indexed %d custom boxes under content hash %s", len(clean_boxes), req.img_hash[:8])
 
     save_user_boxes()
 
@@ -1027,7 +1264,7 @@ async def save_final_segmentation(req: SaveSegmentationRequest):
                 saved_vec_count += 1
     save_memory()
 
-    print(f"[SAVE] Saved {len(clean_boxes)} custom boxes for {fname} + {saved_vec_count} universal character vectors")
+    log.info("Saved %d custom boxes and %d character vectors", len(clean_boxes), saved_vec_count)
     return {"status": "ok", "saved_count": len(clean_boxes), "filename": fname, "saved_vectors": saved_vec_count}
 
 
@@ -1135,17 +1372,16 @@ async def segment_only(
     Segmentation only — returns bounding boxes without classification.
     Useful for tuning segmentation parameters independently.
     """
-    raw   = await file.read()
-    image = _decode_image(raw)
+    image = _decode_image(await read_photo(file))
     img_h, img_w = image.shape[:2]
 
     try:
-        regions = segment_words(image, merge_gap_x=merge_gap)
+        regions = await run_model(segment_words, image, merge_gap_x=merge_gap)
+    except HTTPException:
+        raise
     except Exception:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Segmentation error:\n{traceback.format_exc()}"
-        )
+        log.exception("Segmentation failed")
+        raise HTTPException(status_code=500, detail="The letters in this photo could not be separated.")
 
     if len(regions) == 0:
         h, w = image.shape[:2]
@@ -1213,8 +1449,7 @@ async def dataset_add_crops(
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid corrections JSON.")
 
-    raw   = await file.read()
-    image = _decode_image(raw)
+    image = _decode_image(await read_photo(file))
     img_h, img_w = image.shape[:2]
 
     _DATASET_ROOT.mkdir(parents=True, exist_ok=True)
@@ -1225,7 +1460,7 @@ async def dataset_add_crops(
 
     for item in items:
         char = item.get("corrected", "").strip()
-        if not char:
+        if not char or len(char) > 12 or any(c in char for c in '/\\:*?"<>|') or char.startswith("."):
             skipped += 1
             continue
 

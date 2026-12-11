@@ -1,0 +1,41 @@
+# Weekly pull requests for outdated dependencies. Security fixes come as soon as
+# GitHub knows of them (turn on "Dependabot security updates" in the repository's
+# Settings → Code security). Minor and patch updates are grouped into one pull
+# request per ecosystem, so there are few to review; CI checks each one.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      python-minor:
+        update-types: [minor, patch]
+    ignore:
+      # torch and ultralytics change the models' behaviour: update them on purpose, and re-check the readings
+      - dependency-name: torch
+      - dependency-name: torchvision
+      - dependency-name: ultralytics
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor:
+        update-types: [minor, patch]
+    ignore:
+      # three.js and its React bindings move together and change the 3D scenes: update them on purpose
+      - dependency-name: three
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: '@react-three/*'
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

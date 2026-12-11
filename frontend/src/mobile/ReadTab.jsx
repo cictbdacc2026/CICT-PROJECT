@@ -6,6 +6,14 @@ import { ContextNote, CopyButton, Reveal } from '../reading/ReadingParts'
 import { isPhoneOrTablet } from '../siteKind'
 import { useBackStep } from './back'
 import { ActionBar, FlowBar, Icon, Spinner } from './ui'
+import ReportReading from '../reading/ReportReading'
+
+// the report form (reading/ReportReading.jsx) in the phone site's style
+const REPORT_LOOK = {
+  wrap: 'm-report', open: 'm-btn m-btn--block m-report-open', form: 'm-report-form', title: 'm-report-title', kinds: 'm-report-kinds', kind: 'm-report-kind',
+  field: 'm-field', hint: 'm-field-hint', error: 'm-acct-error', ok: 'm-report-ok', actions: 'm-acct-actions',
+  btn: 'm-btn m-btn--grow', primary: 'm-btn m-btn--primary m-btn--grow',
+}
 
 // Reading one photo, as a task of its own screens:
 //   start   – take a photo, or choose one;
@@ -217,7 +225,11 @@ function Result({ result, scope, onRetry }) {
         <header className="m-card-head"><h3>{t('In English', 'ஆங்கிலத்தில்')}</h3><CopyButton text={result.english} label={t('Copy', 'நகலெடு')} /></header>
         {result.english
           ? <p className="m-en" lang="en">{result.english}</p>
-          : (
+          : result.failReason === 'limit' ? (
+            <div className="m-unavailable">
+              <p>{t('You have had the most translations allowed for one day. The Tamil above is as read from the stone; translations start again tomorrow.', 'ஒரு நாளுக்கான அதிகபட்ச மொழிபெயர்ப்புகளைப் பெற்றுவிட்டீர்கள். மேலே உள்ள தமிழ் கல்லிலிருந்து படித்தபடியே உள்ளது; நாளை மீண்டும் மொழிபெயர்ப்பு கிடைக்கும்.')}</p>
+            </div>
+          ) : (
             <div className="m-unavailable">
               <p>{t('The English meaning is not available just now. The Tamil above is as read from the stone.', 'ஆங்கிலப் பொருள் இப்போது கிடைக்கவில்லை. மேலே உள்ள தமிழ் கல்லிலிருந்து படித்தபடியே உள்ளது.')}</p>
               <button type="button" className="m-btn m-btn--small" onClick={onRetry}>{t('Try again', 'மீண்டும் முயல்க')}</button>
@@ -256,6 +268,7 @@ function Result({ result, scope, onRetry }) {
 
       <p className="m-disclaimer"><Icon name="alert" />{t('A machine reading. Have it checked by an epigraphist before you cite it.',
         'இது மென்பொருள் தந்த முடிவு. மேற்கோள் காட்டும் முன் ஒரு கல்வெட்டு அறிஞரிடம் சரிபார்த்துக்கொள்ளுங்கள்.')}</p>
+      <ReportReading result={result} look={REPORT_LOOK} />
     </article>
   )
 }

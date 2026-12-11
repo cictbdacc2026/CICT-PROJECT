@@ -26,6 +26,8 @@ const CorrectionPopover = adminPart('CorrectionPopover')
 const MemoryStudio = adminPart('MemoryStudio')
 const DatasetStudio = adminPart('DatasetStudio')
 const AdminUsers = adminPart('AdminUsers')
+const AdminReports = adminPart('AdminReports')
+const AdminSystem = adminPart('AdminSystem')
 
 // while the administrators' file arrives (a moment, once per visit)
 function AdminLoading() {
@@ -46,7 +48,7 @@ import { BACKEND_URL, getSession, onSessionChange, refreshSession, signOut } fro
 const PAGES = {
   guest: ['landing'],
   user: ['landing', 'chamber'],
-  admin: ['translator', 'memory', 'dataset', 'users'],
+  admin: ['translator', 'memory', 'dataset', 'users', 'reports', 'system'],
 }
 const HOME = { guest: 'landing', user: 'landing', admin: 'translator' }
 const roleOf = s => s?.user?.role === 'admin' ? 'admin' : s?.user ? 'user' : 'guest'
@@ -900,6 +902,8 @@ function generateAlternativeSentences(wordList = [], corrMap = {}) {
             {activePage === 'memory' && <MemoryStudio />}
             {activePage === 'dataset' && <DatasetStudio />}
             {activePage === 'users' && <AdminUsers />}
+            {activePage === 'reports' && <AdminReports />}
+            {activePage === 'system' && <AdminSystem />}
           </Suspense>
         )}
       </main>

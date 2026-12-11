@@ -1,0 +1,84 @@
+# The website and the reading service at one address (docker-compose.yml).
+#
+#   SITE_ADDRESS  the site's domain, e.g. inscriptions.cict.in: Caddy then gets and
+#                 renews the HTTPS certificate by itself (ports 80 and 443 must be
+#                 open to the internet). Or ":80" when the Institute's own web server
+#                 or gateway handles HTTPS and passes the visits on to this one.
+#   BASE_PATH     "/" (the site at the address's root) or its folder, e.g. "/inscriptions/"
+#   TRUSTED_PROXIES  the addresses of a gateway or CDN in front of this server, if any
+#                 (see deploy/site.env.example). The default trusts nobody.
+#
+# To use a certificate the Institute already has instead, mount it into the
+# container and add a line under the site address:  tls /certs/site.crt /certs/site.key
+{
+	# nothing needs to change Caddy's settings while it runs
+	admin off
+	servers {
+		# A visitor's own address is taken from X-Forwarded-For only when the visit
+		# comes through one of these, read from the right so that a visitor cannot
+		# make one up. Sign-in limits count per visitor with it.
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+		trusted_proxies_strict
+	}
+}
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# ── the reading service: <BASE_PATH>api/... → the api container, without the prefix
+	handle_path {$BASE_PATH:/}api/* {
+		# a photo is at most MAX_UPLOAD_MB (15 MB by default)
+		request_body {
+			max_size 20MB
+		}
+		reverse_proxy api:8000 {
+			# the visitor's own address (above), alone
+			header_up X-Forwarded-For {client_ip}
+			# a reading can take a while on a busy server
+			transport http {
+				read_timeout 180s
+				write_timeout 180s
+			}
+		}
+	}
+
+	# ── the website (built into /srv<BASE_PATH>)
+	handle {
+		root * /srv
+
+		@hashed path {$BASE_PATH:/}assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@fonts path {$BASE_PATH:/}fonts/*
+		header @fonts Cache-Control "public, max-age=2592000, stale-while-revalidate=31536000"
+		@media path {$BASE_PATH:/}models/* {$BASE_PATH:/}textures/* {$BASE_PATH:/}hdri/* {$BASE_PATH:/}images/* {$BASE_PATH:/}icons/*
+		header @media Cache-Control "public, max-age=86400, stale-while-revalidate=2592000"
+		@page path {$BASE_PATH:/} {$BASE_PATH:/}index.html {$BASE_PATH:/}privacy.html {$BASE_PATH:/}terms.html {$BASE_PATH:/}sw.js
+		header @page Cache-Control "no-cache"
+		@manifest path *.webmanifest
+		header @manifest Content-Type "application/manifest+json"
+		@glb path *.glb
+		header @glb Content-Type "model/gltf-binary"
+
+		file_server
+	}
+
+	# ── security headers for everything (the page adds its own Content-Security-Policy)
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+		-Server
+	}
+	# HTTPS only from now on, when Caddy itself serves HTTPS (not when the Institute's
+	# gateway does: it decides that for the whole domain)
+	@tls protocol https
+	header @tls Strict-Transport-Security "max-age=31536000"
+
+	log {
+		output stdout
+		format console
+	}
+}

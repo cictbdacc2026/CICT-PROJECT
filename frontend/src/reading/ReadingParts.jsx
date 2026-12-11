@@ -1,5 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useLang } from '../i18n'
+import ReportReading from './ReportReading'
+
+// the report form (ReportReading.jsx) in the workspace's style
+const REPORT_LOOK = {
+  wrap: 'wsp-report', open: 'wsp-report-open', form: 'wsp-report-form', title: 'wsp-report-title', kinds: 'wsp-report-kinds', kind: 'wsp-report-kind',
+  field: 'wsp-report-field', hint: 'wsp-report-hint', error: 'wsp-report-error', ok: 'wsp-report-ok', actions: 'wsp-report-actions',
+  btn: 'wsp-btn wsp-btn--small', primary: 'wsp-btn wsp-btn--primary wsp-btn--small',
+}
 
 // The pieces of a reading, for the workspace: the result (the steps while it
 // is read are a page of their own, in Workspace.jsx). The result is one card: what was read and what to do next at the
@@ -119,7 +127,12 @@ export function ReadingResult({ result, scope, actions, onRetryTranslation }) {
           <PaneHead title={t('In English', 'ஆங்கிலத்தில்')} copy={result.english} />
           {result.english
             ? <p className="wsp-en" lang="en">{result.english}</p>
-            : (
+            : result.failReason === 'limit' ? (
+              <div className="wsp-unavailable">
+                <p>{t('You have had the most translations allowed for one day. The Tamil beside it is as read from the stone; translations start again tomorrow.',
+                  'ஒரு நாளுக்கான அதிகபட்ச மொழிபெயர்ப்புகளைப் பெற்றுவிட்டீர்கள். அருகில் உள்ள தமிழ் கல்லிலிருந்து படித்தபடியே உள்ளது; நாளை மீண்டும் மொழிபெயர்ப்பு கிடைக்கும்.')}</p>
+              </div>
+            ) : (
               <div className="wsp-unavailable">
                 <p>{t('The English meaning is not available just now. The Tamil beside it is as read from the stone.',
                   'ஆங்கிலப் பொருள் இப்போது கிடைக்கவில்லை. அருகில் உள்ள தமிழ் கல்லிலிருந்து படித்தபடியே உள்ளது.')}</p>
@@ -174,6 +187,7 @@ export function ReadingResult({ result, scope, actions, onRetryTranslation }) {
         <p>{t('A machine reading. Have it checked by an epigraphist before you cite it.',
           'இது மென்பொருள் தந்த முடிவு. மேற்கோள் காட்டும் முன் ஒரு கல்வெட்டு அறிஞரிடம் சரிபார்த்துக்கொள்ளுங்கள்.')}</p>
       </footer>
+      <ReportReading result={result} look={REPORT_LOOK} />
     </article>
   )
 }

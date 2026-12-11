@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useLang } from '../i18n'
-import { register, signIn } from '../auth'
+import { forgotPassword, getAuthConfig, register, signIn, signInCode } from '../auth'
+import { LEGAL } from '../account/legal'
 import { SITE } from '../site'
 import { useSlow } from '../useSlow'
 import { useBackStep } from './back'
@@ -31,7 +32,12 @@ function SlabArt() {
 
 function AuthScreen({ initial, onClose }) {
   const { t } = useLang()
-  const [mode, setMode] = useState(initial) // signin | register
+  const [mode, setMode] = useState(initial) // signin | register | forgot | code
+  const [code, setCode] = useState('')
+  const [mfa, setMfa] = useState(null) // the half-way token after a right password
+  const [sent, setSent] = useState(null)
+  const [canReset, setCanReset] = useState(false)
+  useEffect(() => { getAuthConfig().then(c => setCanReset(!!c?.password_reset)) }, [])
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -61,9 +67,18 @@ function AuthScreen({ initial, onClose }) {
       document.removeEventListener('keydown', arm, true)
     }
   }, [armed])
-  useEffect(() => { setError(null); setBad(null) }, [mode])
+  useEffect(() => { setError(null); setBad(null); setSent(null) }, [mode])
+  const stepped = useRef(false)
+  useEffect(() => {
+    // a later step (code, forgotten password) starts at its field
+    if (!stepped.current) { stepped.current = true; return }
+    form.current?.querySelector('input')?.focus()
+  }, [mode])
 
   const registering = mode === 'register'
+  const asking = mode === 'code'
+  const forgot = mode === 'forgot'
+  const backToSignIn = () => { setMode('signin'); setMfa(null); setCode('') }
   async function submit(e) {
     e.preventDefault()
     if (busy) return
@@ -72,14 +87,37 @@ function AuthScreen({ initial, onClose }) {
       setBad(field); setError(msg)
       form.current?.querySelector(`[data-field="${field}"]`)?.focus()
     }
+    if (asking) {
+      if (code.trim().length < 6) return fail('code', t('Enter the code from your app.', 'செயலியின் குறியீட்டை உள்ளிடுங்கள்.'))
+      setBusy(true)
+      try {
+        await signInCode(mfa, code)
+      } catch (err) {
+        if (err.status === 401 && /too long/i.test(err.en || err.message)) { setMode('signin'); setMfa(null); setPassword('') }
+        setError(err.message); setBusy(false)
+      }
+      return
+    }
     if (registering && !name.trim()) return fail('name', t('Enter your name.', 'உங்கள் பெயரை உள்ளிடுங்கள்.'))
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return fail('email', t('Enter a valid email address.', 'சரியான மின்னஞ்சல் முகவரியை உள்ளிடுங்கள்.'))
+    if (forgot) {
+      setBusy(true)
+      try {
+        const d = await forgotPassword(email.trim())
+        setSent(d.message || t('If that email has an account here, a link is on its way.', 'அந்த மின்னஞ்சலுக்குக் கணக்கு இருந்தால், இணைப்பு அனுப்பப்படுகிறது.'))
+      } catch (err) { setError(err.message) }
+      setBusy(false)
+      return
+    }
     if (registering && password.length < 8) return fail('password', t('The password needs at least 8 characters.', 'கடவுச்சொல்லில் குறைந்தது 8 எழுத்துகள் வேண்டும்.'))
     if (!password) return fail('password', t('Enter your password.', 'கடவுச்சொல்லை உள்ளிடுங்கள்.'))
     setBusy(true)
     try {
       if (registering) await register(name.trim(), email.trim(), password)
-      else await signIn(email.trim(), password)
+      else {
+        const s = await signIn(email.trim(), password)
+        if (s?.mfa_required) { setMfa(s.mfa_token); setCode(''); setMode('code'); setBusy(false); return }
+      }
       // the session changes: the signed-in screens take over from here
     } catch (err) {
       setError(err.message)
@@ -89,9 +127,43 @@ function AuthScreen({ initial, onClose }) {
 
   return (
     <div className="m-screen m-auth">
-      <FlowBar title={registering ? t('Create an account', 'புதிய கணக்கு') : t('Sign in', 'உள்நுழை')}
-        onBack={onClose} backLabel={t('Back', 'பின்செல்')} />
+      <FlowBar title={registering ? t('Create an account', 'புதிய கணக்கு') : asking ? t('One more step', 'இன்னும் ஒரு படி') : forgot ? t('New password', 'புதிய கடவுச்சொல்') : t('Sign in', 'உள்நுழை')}
+        onBack={asking || forgot ? backToSignIn : onClose} backLabel={t('Back', 'பின்செல்')} />
       <form ref={form} className="m-auth-form" onSubmit={submit} noValidate>
+        {asking || forgot ? (
+          <>
+            <p className="m-auth-lede">{asking
+              ? t('Enter the code your authenticator app shows for this account.', 'இந்தக் கணக்கிற்கு உங்கள் அங்கீகாரச் செயலி காட்டும் குறியீட்டை உள்ளிடுங்கள்.')
+              : t('Enter your account’s email. We will send a link to set a new password; it works for 30 minutes.', 'உங்கள் கணக்கின் மின்னஞ்சலை உள்ளிடுங்கள். புதிய கடவுச்சொல் அமைக்க ஓர் இணைப்பை அனுப்புவோம்; அது 30 நிமிடங்கள் செல்லும்.')}</p>
+            {asking ? (
+              <div className="m-field">
+                <label htmlFor={`${ids}-code`}>{t('Code', 'குறியீடு')}</label>
+                <input id={`${ids}-code`} data-field="code" aria-invalid={bad === 'code'} aria-describedby={`${ids}-code-hint`} type="text" inputMode="numeric"
+                  autoComplete="one-time-code" maxLength={20} spellCheck={false} autoCapitalize="none" value={code} onChange={e => setCode(e.target.value)} />
+                <p id={`${ids}-code-hint`} className="m-field-hint">{t('Lost your phone? Enter one of your recovery codes instead.', 'கைபேசி தொலைந்ததா? அதற்குப் பதிலாக ஒரு மீட்புக் குறியீட்டை உள்ளிடுங்கள்.')}</p>
+              </div>
+            ) : (
+              <div className="m-field">
+                <label htmlFor={`${ids}-email`}>{t('Email', 'மின்னஞ்சல்')}</label>
+                <input id={`${ids}-email`} data-field="email" aria-invalid={bad === 'email'} type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false}
+                  value={email} onChange={e => setEmail(e.target.value)} />
+              </div>
+            )}
+            <p id={`${ids}-err`} className={`m-form-error${error ? ' is-shown' : ''}`} role="alert">
+              {error && <Icon name="alert" />}{error || ''}
+            </p>
+            {sent
+              ? <p className="m-auth-sent" role="status"><Icon name="check" />{sent}</p>
+              : (
+                <button type="submit" className="m-btn m-btn--primary m-btn--block" disabled={busy}>
+                  {busy ? t('One moment…', 'ஒரு நொடி…') : asking ? t('Sign in', 'உள்நுழை') : t('Send me a link', 'இணைப்பை அனுப்பு')}
+                </button>
+              )}
+            <p className="m-auth-switch">
+              <button type="button" className="m-link" onClick={backToSignIn}>{t('Back to sign in', 'உள்நுழைவுக்குத் திரும்பு')}</button>
+            </p>
+          </>
+        ) : (<>
         <p className="m-auth-lede">
           {registering
             ? t('One account keeps every reading you make, on this phone and any other.', 'நீங்கள் படிக்கும் ஒவ்வொரு கல்வெட்டும் உங்கள் கணக்கில் சேமிக்கப்படும்; எந்தச் சாதனத்திலும் பார்க்கலாம்.')
@@ -123,6 +195,9 @@ function AuthScreen({ initial, onClose }) {
             </button>
           </div>
           {registering && bad !== 'password' && <p id={`${ids}-pw-hint`} className="m-field-hint">{t('At least 8 characters.', 'குறைந்தது 8 எழுத்துகள்.')}</p>}
+          {!registering && canReset && (
+            <p className="m-auth-forgot"><button type="button" className="m-link" onClick={() => setMode('forgot')}>{t('Forgot password?', 'கடவுச்சொல் மறந்ததா?')}</button></p>
+          )}
         </div>
 
         <p id={`${ids}-err`} className={`m-form-error${error ? ' is-shown' : ''}`} role="alert">
@@ -134,6 +209,15 @@ function AuthScreen({ initial, onClose }) {
             ? (registering ? t('Creating your account…', 'கணக்கு உருவாகிறது…') : t('Signing in…', 'உள்நுழைகிறது…'))
             : (registering ? t('Create account', 'கணக்கை உருவாக்கு') : t('Sign in', 'உள்நுழை'))}
         </button>
+        {registering && (
+          <p className="m-auth-consent">
+            {t('By creating an account you agree to the ', 'கணக்கை உருவாக்குவதன் மூலம் ')}
+            <a className="m-link" href={LEGAL.terms} target="_blank" rel="noopener">{t('terms of use', 'பயன்பாட்டு விதிமுறைகளையும்')}</a>
+            {t(' and the ', ' ')}
+            <a className="m-link" href={LEGAL.privacy} target="_blank" rel="noopener">{t('privacy notice', 'தனியுரிமை அறிவிப்பையும்')}</a>
+            {t('.', ' ஏற்கிறீர்கள்.')}
+          </p>
+        )}
         {waking && (
           <p className="m-note" role="status">{t('The server is waking up after a quiet spell. The first sign-in can take up to a minute.',
             'சிறிது நேரம் யாரும் பயன்படுத்தாததால் சர்வர் தொடங்குகிறது. முதல் உள்நுழைவுக்கு ஒரு நிமிடம் வரை ஆகலாம்.')}</p>
@@ -145,6 +229,7 @@ function AuthScreen({ initial, onClose }) {
             {registering ? t('Sign in', 'உள்நுழையுங்கள்') : t('Create an account', 'கணக்கை உருவாக்குங்கள்')}
           </button>
         </p>
+        </>)}
       </form>
     </div>
   )

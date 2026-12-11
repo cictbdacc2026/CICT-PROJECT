@@ -17,6 +17,9 @@ import torch.nn.functional as F
 from PIL import Image
 from torchvision import transforms, models
 
+import logging
+log = logging.getLogger("epigraphy.classifier")
+
 warnings.filterwarnings("ignore")
 
 # ─────────────────────────────────────────────
@@ -67,8 +70,8 @@ def _load_model():
     else:
         raise KeyError("Cannot infer num_classes from checkpoint.")
 
-    print(f"[CLS] Checkpoint format: {'timm ViT' if is_timm_vit else ('torchvision' if is_torchvision else 'efficientnet_pytorch')}")
-    print(f"[CLS] num_classes: {num_classes}")
+    log.info(f"[CLS] Checkpoint format: {'timm ViT' if is_timm_vit else ('torchvision' if is_torchvision else 'efficientnet_pytorch')}")
+    log.info(f"[CLS] num_classes: {num_classes}")
 
     # ── Build matching model architecture ──────────────────────────────────
     if is_timm_vit:
@@ -107,7 +110,7 @@ def _load_model():
     elif hasattr(model, "head"):
         model.head.register_forward_hook(_hook_fn)
 
-    print(f"[CLS] Model loaded successfully ({num_classes} classes).")
+    log.info(f"[CLS] Model loaded successfully ({num_classes} classes).")
     return model, num_classes
 
 
@@ -156,10 +159,7 @@ def _ensure_loaded():
 
     # Load model
     _model, _num_classes = _load_model()
-    try:
-        torch.set_num_threads(1)
-    except Exception:
-        pass
+    # (the number of cores a reading uses is set by main.py: TORCH_THREADS)
     _model_loaded = True
 
 

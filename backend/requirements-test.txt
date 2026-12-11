@@ -1,0 +1,9 @@
+# For the tests in backend/tests (no models or torch needed):
+#   pip install -r backend/requirements-test.txt
+#   python -m pytest backend/tests
+fastapi>=0.100.0
+httpx>=0.24
+python-multipart>=0.0.6
+PyJWT>=2.8.0
+segno>=1.6
+pytest>=8

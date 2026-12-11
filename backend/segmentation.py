@@ -36,6 +36,9 @@ except ImportError:
 
 import line_finder
 
+import logging
+log = logging.getLogger("epigraphy.segmentation")
+
 # Heavy trained YOLO model (models/best.pt) enabled by default for maximum local accuracy
 _ENABLE_HEAVY_YOLO = os.environ.get("ENABLE_YOLO", "true").lower() in ("true", "1", "yes")
 
@@ -47,11 +50,11 @@ if not os.path.exists(_YOLO_PATH):
 if _ENABLE_HEAVY_YOLO and YOLO and os.path.exists(_YOLO_PATH):
     try:
         _YOLO_MODEL = YOLO(_YOLO_PATH)
-        print(f"[SEG] Loaded YOLO model from {_YOLO_PATH}")
+        log.debug(f"[SEG] Loaded YOLO model from {_YOLO_PATH}")
     except Exception as e:
-        print(f"[WARN] Failed to load YOLO model: {e}")
+        log.debug(f"[WARN] Failed to load YOLO model: {e}")
 else:
-    print("[INFO] Lightweight OpenCV Contour Mode active (optimized for free-tier 512MB RAM servers).")
+    log.debug("[INFO] Lightweight OpenCV Contour Mode active (optimized for free-tier 512MB RAM servers).")
 
 # ---------------------------------------------
 #  Optional debug image saving
@@ -109,7 +112,7 @@ def _detect_image_type(gray: np.ndarray) -> str:
     blurred_t   = cv2.GaussianBlur(interior, (5, 5), 0)
     texture_val = float(cv2.absdiff(interior, blurred_t).mean())
 
-    print(f"[SEG] type-detect: bg={bg_med:.1f} int_mean={int_mean:.1f} "
+    log.debug(f"[SEG] type-detect: bg={bg_med:.1f} int_mean={int_mean:.1f} "
           f"int_std={int_std:.1f} lap={lap_var:.0f} tex={texture_val:.1f}")
 
     # --- Rules (ordered from most specific to least) ---
@@ -326,13 +329,13 @@ def _best_binary(gray: np.ndarray, img_type: str, img_w: int, img_h: int) -> np.
     for name, binary in candidates:
         score = _score_binary(binary, **score_params)
         fg_pct = cv2.countNonZero(binary) / binary.size
-        print(f"[SEG]   strategy={name:<24} score={score:>4}  fg={fg_pct:.1%}")
+        log.debug(f"[SEG]   strategy={name:<24} score={score:>4}  fg={fg_pct:.1%}")
         if score > best_score:
             best_score  = score
             best_binary = binary
             best_name   = name
 
-    print(f"[SEG] Best strategy: {best_name}  score={best_score}")
+    log.debug(f"[SEG] Best strategy: {best_name}  score={best_score}")
 
     if best_binary is None:
         # Ultimate fallback
@@ -517,7 +520,7 @@ def _is_stone_crack_or_blank(crop_gray: np.ndarray) -> bool:
     # 0. Check intensity standard deviation (only reject completely flat featureless crops)
     std_dev = float(np.std(crop_gray))
     if std_dev < 5.0:
-        print(f"[SEG] Rejecting blank stone crop with flat contrast: std_dev={std_dev:.2f}")
+        log.debug(f"[SEG] Rejecting blank stone crop with flat contrast: std_dev={std_dev:.2f}")
         return True
 
     # 1. Binarize using CLAHE + Adaptive
@@ -535,7 +538,7 @@ def _is_stone_crack_or_blank(crop_gray: np.ndarray) -> bool:
     
     # If stroke density is extremely low (< 4.0% of crop area), it's empty stone / crack
     if stroke_density < 0.020:
-        print(f"[SEG] Rejecting box with low stroke density (crack/blank stone): density={stroke_density:.3f}")
+        log.debug(f"[SEG] Rejecting box with low stroke density (crack/blank stone): density={stroke_density:.3f}")
         return True
         
     # 2. Check maximum horizontal contour width inside crop
@@ -544,7 +547,7 @@ def _is_stone_crack_or_blank(crop_gray: np.ndarray) -> bool:
     
     # If the largest contour inside the box is skinnier than 35% of crop width, it's just a vertical crack line!
     if max_contour_w < int(cw * 0.15) and cw < int(ch * 0.75):
-        print(f"[SEG] Rejecting box with no horizontal character structure (vertical crack): max_w={max_contour_w}, crop_w={cw}")
+        log.debug(f"[SEG] Rejecting box with no horizontal character structure (vertical crack): max_w={max_contour_w}, crop_w={cw}")
         return True
         
     return False
@@ -619,11 +622,11 @@ def _recover_unsegmented_gaps(regions: List[Dict], gray: np.ndarray, char_w_est:
                         
             if best_cnt_box:
                 bx, by, bw, bh = best_cnt_box
-                print(f"[SEG] Recovered missing margin/gap character: x={bx}, y={by}, w={bw}, h={bh}")
+                log.debug(f"[SEG] Recovered missing margin/gap character: x={bx}, y={by}, w={bw}, h={bh}")
                 recovered.append({"x": bx, "y": by, "w": bw, "h": bh, "line": 0})
 
     if recovered:
-        print(f"[SEG] End-to-End Gap Recovery engine successfully restored {len(recovered)} missed characters.")
+        log.debug(f"[SEG] End-to-End Gap Recovery engine successfully restored {len(recovered)} missed characters.")
         
     return regions + recovered
 
@@ -700,7 +703,7 @@ def _find_line_bands(image_bgr: np.ndarray, min_band_h: int = 30) -> List[Tuple[
             best_bands = candidate_bands
             best_polarity = polarity_name
 
-    print(f"[SEG-LINES] Polarity scan: best={best_polarity} with {len(best_bands)} raw bands.")
+    log.debug(f"[SEG-LINES] Polarity scan: best={best_polarity} with {len(best_bands)} raw bands.")
     bands = best_bands
 
     if not bands:
@@ -718,7 +721,7 @@ def _find_line_bands(image_bgr: np.ndarray, min_band_h: int = 30) -> List[Tuple[
         else:
             merged.append((y_start, y_end))
 
-    print(f"[SEG-LINES] Detected {len(merged)} inscription line bands via dual-polarity projection profiling.")
+    log.debug(f"[SEG-LINES] Detected {len(merged)} inscription line bands via dual-polarity projection profiling.")
     return merged
 
 
@@ -851,10 +854,10 @@ def _find_lines_intelligent(image_bgr: np.ndarray) -> List[Tuple[int, int]]:
                             bot = min(H, int(yc + half_h))
                             
                         line_bands.append((top, bot))
-                    print(f"[SEG-LINES] Intelligent line detector identified {len(line_bands)} text lines.")
+                    log.debug(f"[SEG-LINES] Intelligent line detector identified {len(line_bands)} text lines.")
                     return line_bands
         except Exception as e:
-            print(f"[SEG-LINES] Intelligent line detector fallback: {e}")
+            log.debug(f"[SEG-LINES] Intelligent line detector fallback: {e}")
             
     # Fallback to projection profiling
     return _find_line_bands(image_bgr, min_band_h=max(20, H // 20))
@@ -1002,7 +1005,7 @@ def segment_lines(image_bgr: np.ndarray, lines: List[Dict], mode: str = "smart",
                     try:
                         tall = _whole_letters(image_bgr, L, strip, course_y, kept, lo, hi, mode, merge_gap_x, rest)
                     except Exception as e:  # never lose the line for want of the taller cut
-                        print(f"[SEG-LINES] Line {first_line + k}: taller cut failed: {e}")
+                        log.debug(f"[SEG-LINES] Line {first_line + k}: taller cut failed: {e}")
                         tall = {}
                     for i, (g, to_image_t) in tall.items():
                         boxes[i] = to_image_t(g["x"], g["y"], g["w"], g["h"])
@@ -1011,7 +1014,7 @@ def segment_lines(image_bgr: np.ndarray, lines: List[Dict], mode: str = "smart",
             out.append({**{k2: v for k2, v in r.items() if k2 not in ("x", "y", "w", "h", "crop")},
                         "x": x, "y": y, "w": w, "h": h, "line": first_line + k})
         extra = f", {n_line} made whole from the line's boxes, {n_tall} from a taller cut" if n_line or n_tall else ""
-        print(f"[SEG-LINES] Line {first_line + k}: {len(kept)} characters{extra}")
+        log.debug(f"[SEG-LINES] Line {first_line + k}: {len(kept)} characters{extra}")
     for i, r in enumerate(out):
         r["id"] = i + 1
     return out
@@ -1039,7 +1042,7 @@ def segment_words(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x: int =
     # The lines as a reader follows them (slant allowed); each is read on its own
     lines = line_finder.find_lines(_YOLO_MODEL, image_bgr) if _USE_LINE_FINDER else []
     if lines:
-        print(f"[SEG-LINES] {len(lines)} lines found; reading each in halves.")
+        log.debug(f"[SEG-LINES] {len(lines)} lines found; reading each in halves.")
         return segment_lines(image_bgr, lines, mode=mode, merge_gap_x=merge_gap_x)
 
     # Detect distinct text lines
@@ -1047,12 +1050,12 @@ def segment_words(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x: int =
     
     # If image contains 2 or more lines: decompose into individual 1-line strips!
     if len(line_bands) >= 2:
-        print(f"[SEG-UNIFORM] Multi-line inscription detected ({len(line_bands)} lines). Decomposing into single-line strips for 100% uniform segmentation...")
+        log.debug(f"[SEG-UNIFORM] Multi-line inscription detected ({len(line_bands)} lines). Decomposing into single-line strips for 100% uniform segmentation...")
         all_assembled = []
         for line_idx, (y_start, y_end) in enumerate(line_bands):
             strip = image_bgr[y_start:y_end, :]
             strip_res = _segment_single_line(strip, mode=mode, merge_gap_x=merge_gap_x)
-            print(f"[SEG-UNIFORM] Line {line_idx + 1} ({y_start}..{y_end}px): {len(strip_res)} uniform character boxes")
+            log.debug(f"[SEG-UNIFORM] Line {line_idx + 1} ({y_start}..{y_end}px): {len(strip_res)} uniform character boxes")
             for r in strip_res:
                 r_copy = dict(r)
                 r_copy["y"] += y_start
@@ -1062,7 +1065,7 @@ def segment_words(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x: int =
         for idx, r in enumerate(all_assembled):
             r["id"] = idx + 1
             
-        print(f"[SEG-UNIFORM] Successfully assembled {len(all_assembled)} characters with 1-line precision across {len(line_bands)} lines.")
+        log.debug(f"[SEG-UNIFORM] Successfully assembled {len(all_assembled)} characters with 1-line precision across {len(line_bands)} lines.")
         return all_assembled
     else:
         # Single-line inscription or crop
@@ -1075,7 +1078,7 @@ def segment_words(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x: int =
 def _segment_words_core(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x: int = 4) -> List[Dict]:
     orig      = image_bgr
     orig_h, orig_w = orig.shape[:2]
-    print(f"[SEG] Input: {orig_w}×{orig_h}")
+    log.debug(f"[SEG] Input: {orig_w}×{orig_h}")
 
     # -- STEP 1: Uniform High-Resolution Height Scaling -----------------------
     # Guarantee working image line height is ALWAYS >= 450px so characters are
@@ -1105,16 +1108,16 @@ def _segment_words_core(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x:
 
     # -- STEP 3: Image type detection ------------------------------------------
     img_type = _detect_image_type(gray)
-    print(f"[SEG] Image type: {img_type}")
+    log.debug(f"[SEG] Image type: {img_type}")
 
     params = _filter_params(work_w, work_h, img_type)
-    print(f"[SEG] Filter params: {params}")
+    log.debug(f"[SEG] Filter params: {params}")
 
     # =========================================================================
     # SMART HYBRID MODE (YOLO + OpenCV Precision)
     # =========================================================================
     if mode == "smart" and _YOLO_MODEL is not None:
-        print("[SEG] Running SMART HYBRID mode (YOLO Tiled Inference)")
+        log.debug("[SEG] Running SMART HYBRID mode (YOLO Tiled Inference)")
         
         h, w = image_bgr.shape[:2]
         yolo_boxes = []
@@ -1128,12 +1131,12 @@ def _segment_words_core(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x:
         # appears near the center of at least 2–3 separate tiles.
         if w > 1200 or (w / max(1, h)) > 4.0:
             OVERLAP = int(TILE_SIZE * 0.75)   # 480px overlap, 160px step
-            print(f"[SEG] Wide crop detected ({w}x{h}). Using Dense 75% Sliding Window (OVERLAP={OVERLAP}px)...")
+            log.debug(f"[SEG] Wide crop detected ({w}x{h}). Using Dense 75% Sliding Window (OVERLAP={OVERLAP}px)...")
         else:
             OVERLAP = int(TILE_SIZE * 0.50)   # 320px overlap, 320px step
 
         # Sliced Inference (just like training data!)
-        print(f"[SEG] Slicing {w}x{h} image into {TILE_SIZE}x{TILE_SIZE} tiles with {OVERLAP}px overlap...")
+        log.debug(f"[SEG] Slicing {w}x{h} image into {TILE_SIZE}x{TILE_SIZE} tiles with {OVERLAP}px overlap...")
         for y in range(0, max(1, h), max(1, TILE_SIZE - OVERLAP)):
             for x in range(0, max(1, w), max(1, TILE_SIZE - OVERLAP)):
                 y2 = min(y + TILE_SIZE, h)
@@ -1176,7 +1179,7 @@ def _segment_words_core(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x:
                 adaptive_nms = 0.65   # Medium density
             else:
                 adaptive_nms = 0.75   # Sparse: preserve compound glyphs
-            print(f"[SEG] Adaptive NMS: density={char_density:.1f} chars/Mpx → nms_thresh={adaptive_nms}")
+            log.debug(f"[SEG] Adaptive NMS: density={char_density:.1f} chars/Mpx → nms_thresh={adaptive_nms}")
             indices = cv2.dnn.NMSBoxes(yolo_boxes, yolo_scores, score_threshold=0.15, nms_threshold=adaptive_nms)
             if len(indices) > 0:
                 indices = indices.flatten()
@@ -1219,9 +1222,9 @@ def _segment_words_core(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x:
 
         # If YOLO found nothing, fallback to classic
         if len(yolo_boxes) == 0:
-            print("[SEG] YOLO found no boxes, falling back to Classic mode.")
+            log.debug("[SEG] YOLO found no boxes, falling back to Classic mode.")
         else:
-            print(f"[SEG] Found {len(yolo_boxes)} total raw YOLO boxes. Mapping to work resolution.")
+            log.debug(f"[SEG] Found {len(yolo_boxes)} total raw YOLO boxes. Mapping to work resolution.")
             regions = []
             for box in yolo_boxes:
                 # YOLO boxes are in original resolution. We need them in work resolution.
@@ -1241,7 +1244,7 @@ def _segment_words_core(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x:
                 # Reject extreme aspect ratios (cracks and scratches in the stone)
                 aspect_ratio = w_work / h_work
                 if aspect_ratio > 8.0 or aspect_ratio < 0.05:
-                    print(f"[SEG] Rejecting YOLO box with extreme aspect ratio (crack): w={w_work}, h={h_work}, ar={aspect_ratio:.2f}")
+                    log.debug(f"[SEG] Rejecting YOLO box with extreme aspect ratio (crack): w={w_work}, h={h_work}, ar={aspect_ratio:.2f}")
                     continue
                 
                 # YOLO already perfectly bounds the whole character
@@ -1266,7 +1269,7 @@ def _segment_words_core(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x:
                     is_bottom = (r["y"] + r["h"]) >= (work_h - (top_edge_thresh // 2))
                     
                     if (is_top or is_bottom) and r["h"] < (char_h_est * 0.30):
-                        print(f"[SEG] Rejecting partial top/bottom edge character: y={r['y']}, h={r['h']} (median_h={char_h_est})")
+                        log.debug(f"[SEG] Rejecting partial top/bottom edge character: y={r['y']}, h={r['h']} (median_h={char_h_est})")
                         continue
 
                     # Touches the extreme left or right boundary of the image frame
@@ -1275,32 +1278,32 @@ def _segment_words_core(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x:
                     
                     # Only reject if it is an impossibly thin partial sliver (< 10% of median width)
                     if (is_left or is_right) and r["w"] < (char_w_est * 0.10):
-                        print(f"[SEG] Rejecting partial left/right edge sliver: x={r['x']}, w={r['w']} (median_w={char_w_est})")
+                        log.debug(f"[SEG] Rejecting partial left/right edge sliver: x={r['x']}, w={r['w']} (median_w={char_w_est})")
                         continue
 
                     # Stone Crack / Fissure Suppressor:
                     # Only reject extremely thin vertical cracks (w < 10% of median character width AND aspect ratio < 0.05)
                     asp = r["w"] / r["h"] if r["h"] > 0 else 1.0
                     if asp < 0.05 and r["w"] < (char_w_est * 0.10):
-                        print(f"[SEG] Rejecting vertical stone crack: w={r['w']}, h={r['h']}, ar={asp:.2f} (median_w={char_w_est})")
+                        log.debug(f"[SEG] Rejecting vertical stone crack: w={r['w']}, h={r['h']}, ar={asp:.2f} (median_w={char_w_est})")
                         continue
 
                     # Physical Stroke & Contour Density Verification:
                     # Rejects blank stone crops, cracks, and scratches with no horizontal character structure
                     crop_gray = gray[r["y"]:r["y"]+r["h"], r["x"]:r["x"]+r["w"]]
                     if _is_stone_crack_or_blank(crop_gray):
-                        print(f"[SEG] Rejecting crack/blank box at x={r['x']}, y={r['y']}")
+                        log.debug(f"[SEG] Rejecting crack/blank box at x={r['x']}, y={r['y']}")
                         continue
 
                     # Reject top margin hallucination boxes near extreme top edge (y <= 5px or y <= 5% height)
                     is_top_margin = r["y"] <= max(6, int(work_h * 0.05))
                     if is_top_margin and r["h"] < (char_h_est * 0.70):
-                        print(f"[SEG] Rejecting top margin hallucination box: y={r['y']}, h={r['h']} (median_h={char_h_est})")
+                        log.debug(f"[SEG] Rejecting top margin hallucination box: y={r['y']}, h={r['h']} (median_h={char_h_est})")
                         continue
 
                     # Absolute noise check
                     if r["h"] < 8 or r["w"] < 3:
-                        print(f"[SEG] Rejecting tiny noise speck: w={r['w']}, h={r['h']}")
+                        log.debug(f"[SEG] Rejecting tiny noise speck: w={r['w']}, h={r['h']}")
                         continue
                         
                     filtered_regions.append(r)
@@ -1324,7 +1327,7 @@ def _segment_words_core(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x:
     # CLASSIC MODE (OpenCV Only) - OR FALLBACK
     # =========================================================================
     if mode != "smart" or _YOLO_MODEL is None or len(yolo_boxes) == 0:
-        print("[SEG] Running CLASSIC mode (OpenCV)")
+        log.debug("[SEG] Running CLASSIC mode (OpenCV)")
         # -- STEP 4: Best binary mask via multi-strategy scoring -------------------
         binary = _best_binary(gray, img_type, work_w, work_h)
         _save_debug("04_binary.jpg", binary)
@@ -1363,29 +1366,29 @@ def _segment_words_core(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x:
 
         # -- STEP 7: Try raw binary first, then with dilation, keep the better one --
         regions_raw = _extract_regions(binary)
-        print(f"[SEG] Raw binary -> {len(regions_raw)} regions")
+        log.debug(f"[SEG] Raw binary -> {len(regions_raw)} regions")
 
         if params["k_w"] > 1 or params["k_h"] > 1:
             k_word  = cv2.getStructuringElement(cv2.MORPH_RECT, (params["k_w"], params["k_h"]))
             dilated = cv2.dilate(binary, k_word, iterations=1)
             _save_debug("05_dilated.jpg", dilated)
             regions_dil = _extract_regions(dilated)
-            print(f"[SEG] Dilated ({params['k_w']}x{params['k_h']}) -> {len(regions_dil)} regions")
+            log.debug(f"[SEG] Dilated ({params['k_w']}x{params['k_h']}) -> {len(regions_dil)} regions")
 
             # Pick whichever gives more surviving regions
             if len(regions_raw) >= len(regions_dil):
                 regions = regions_raw
-                print("[SEG] Using raw binary (more regions)")
+                log.debug("[SEG] Using raw binary (more regions)")
             else:
                 regions = regions_dil
-                print("[SEG] Using dilated binary (more regions)")
+                log.debug("[SEG] Using dilated binary (more regions)")
         else:
             regions = regions_raw
             _save_debug("05_dilated.jpg", binary)
-            print("[SEG] Skipping dilation (k_w=1, k_h=1)")
+            log.debug("[SEG] Skipping dilation (k_w=1, k_h=1)")
 
 
-    print(f"[SEG] After size filter / generation: {len(regions)}")
+    log.debug(f"[SEG] After size filter / generation: {len(regions)}")
 
     # -- STEP 8: Remove noise fragments (median-area filter) ----------------------
     # Proximity merge is INTENTIONALLY disabled for all types:
@@ -1409,13 +1412,13 @@ def _segment_words_core(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x:
         min_keep_area = max(params["min_area"], int(median_area * 0.18))
         before = len(regions)
         regions = [r for r in regions if r["w"] * r["h"] >= min_keep_area]
-        print(f"[SEG] Noise filter (min_area={min_keep_area}, median={median_area}): {before} -> {len(regions)}")
+        log.debug(f"[SEG] Noise filter (min_area={min_keep_area}, median={median_area}): {before} -> {len(regions)}")
 
 
     # -- STEP 9: Overlap removal -----------------------------------------------
     thresh = 0.50
     regions = _remove_overlaps(regions, overlap_thresh=thresh)
-    print(f"[SEG] After overlap removal: {len(regions)}")
+    log.debug(f"[SEG] After overlap removal: {len(regions)}")
 
     # ── STEP 9.5: Final Physical Stroke & Crack Elimination Pass ─────────────
     # Run _is_stone_crack_or_blank on all regions to guarantee no crack/blank box escapes
@@ -1425,12 +1428,12 @@ def _segment_words_core(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x:
         if not _is_stone_crack_or_blank(crop_gray):
             final_regions.append(r)
         else:
-            print(f"[SEG] Final Pass: Successfully eliminated stone crack/blank box at x={r['x']}, y={r['y']}")
+            log.debug(f"[SEG] Final Pass: Successfully eliminated stone crack/blank box at x={r['x']}, y={r['y']}")
     if final_regions:
         regions = final_regions
 
     if not regions:
-        print("[SEG] WARNING: No regions detected. Returning empty list.")
+        log.debug("[SEG] WARNING: No regions detected. Returning empty list.")
         return []
 
     # -- STEP 10: Cluster into lines -------------------------------------------
@@ -1448,7 +1451,7 @@ def _segment_words_core(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x:
     line_gap = max(params["line_gap"], int(median_h * 0.9)) # Increased to 0.9 for robustness
     if len(regions) < 10:
         line_gap = max(line_gap, work_h // 8)
-    print(f"[SEG] Line gap: {line_gap}px  (median_h={median_h}px)")
+    log.debug(f"[SEG] Line gap: {line_gap}px  (median_h={median_h}px)")
 
     line_num = 1
     cur_yc = regions[0]["yc"]
@@ -1459,7 +1462,7 @@ def _segment_words_core(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x:
             cur_yc = yc
         r["line"] = line_num
 
-    print(f"[SEG] Lines detected: {line_num}")
+    log.debug(f"[SEG] Lines detected: {line_num}")
 
     # -- STEP 10.5: Filter out ghost lines containing only partial stroke fragments --
     line_groups = {}
@@ -1474,7 +1477,7 @@ def _segment_words_core(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x:
     for l, boxes in line_groups.items():
         avg_h = sum(b["h"] for b in boxes) / len(boxes)
         if len(boxes) <= 3 and len(boxes) < (max_line_boxes * 0.4) and avg_h < (median_h * 0.60):
-            print(f"[SEG] Suppressing ghost line {l} with {len(boxes)} boxes and avg_h={avg_h:.1f} (median_h={median_h})")
+            log.debug(f"[SEG] Suppressing ghost line {l} with {len(boxes)} boxes and avg_h={avg_h:.1f} (median_h={median_h})")
             continue
         surviving_regions.extend(boxes)
 
@@ -1525,7 +1528,7 @@ def _segment_words_core(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x:
                 my2 = max(curr["y"] + curr["h"], nxt["y"] + nxt["h"])
                 curr = {"x": mx1, "y": my1, "w": mx2 - mx1, "h": my2 - my1, "line": curr.get("line", 1)}
                 i += 1
-                print(f"[SEG] Merged adjacent compound Tamil glyphs into single box: w={mx2 - mx1}")
+                log.debug(f"[SEG] Merged adjacent compound Tamil glyphs into single box: w={mx2 - mx1}")
                 continue
             break
         merged_regions.append(curr)
@@ -1581,5 +1584,5 @@ def _segment_words_core(image_bgr: np.ndarray, mode: str = "smart", merge_gap_x:
         )
 
     _save_debug("06_result.jpg", debug_vis)
-    print(f"[SEG] Final regions: {len(output)}")
+    log.debug(f"[SEG] Final regions: {len(output)}")
     return output

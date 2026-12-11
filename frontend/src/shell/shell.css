@@ -1,0 +1,93 @@
+/* Pages and notes that stand outside both sites (shell/): the error page,
+   the set-a-new-password page and the connection banner. Self-contained, on
+   the light paper of the reading pages, so they work whichever site failed. */
+
+html.shell-on, html.shell-on body { background: #f6efe3; }
+/* these pages can open before (or without) either site's styles, so they bring their own basics */
+html.shell-on body, body:has(.shell-page) { margin: 0; }
+.shell-page, .shell-page *, .shell-page *::before, .shell-page *::after,
+.shell-banner-zone, .shell-banner-zone * { box-sizing: border-box; }
+
+.shell-page {
+  --sh-ink: #2a2119; --sh-ink-2: #4a3b2c; --sh-ink-3: #6b5843; --sh-line: #dcc8a6; --sh-paper: #fffaf1;
+  --sh-accent: #8a4b16; --sh-accent-2: #6f3b10; --sh-danger: #9f2a1f;
+  min-height: 100vh; min-height: 100dvh; display: grid; place-items: center;
+  padding: max(1.5rem, env(safe-area-inset-top)) 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+  background: radial-gradient(120% 70% at 50% 0%, #fbf5ea 0%, #f1e6d3 70%, #ead9bd 100%);
+  color: var(--sh-ink); font-family: var(--font-sans, 'Noto Sans', 'Noto Sans Tamil', system-ui, -apple-system, 'Segoe UI', sans-serif);
+  font-size: 1rem; line-height: 1.6;
+}
+.shell-card {
+  width: min(30rem, 100%); padding: 1.75rem 1.6rem 1.5rem; border-radius: 20px;
+  background: var(--sh-paper); border: 1px solid var(--sh-line);
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(60, 40, 18, 0.1), 0 30px 60px -30px rgba(60, 40, 18, 0.45);
+}
+.shell-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.shell-mark { display: block; width: 3.5rem; height: 3.5rem; margin-bottom: 0.75rem; }
+.shell-kicker { margin: 0 0 0.35rem; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.04em; color: var(--sh-accent); }
+.shell-card h1 { margin: 0 0 0.5rem; font-family: var(--font-display, Georgia, serif); font-size: 1.6rem; font-weight: 600; line-height: 1.2; }
+.shell-card h1:focus { outline: none; }
+.shell-card h2 { margin: 1.1rem 0 0.35rem; padding-top: 1rem; border-top: 1px solid var(--sh-line); font-size: 1.2rem; font-weight: 600; line-height: 1.35; }
+.shell-card p { margin: 0 0 0.5rem; color: var(--sh-ink-2); }
+.shell-wait { color: var(--sh-ink-3); }
+.shell-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; margin-top: 1.25rem; }
+.shell-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.15rem; border-radius: 12px;
+  border: 1px solid var(--sh-line); background: #f5ead7; color: var(--sh-ink); font: inherit; font-size: 0.9375rem; font-weight: 600;
+  text-decoration: none; cursor: pointer; touch-action: manipulation;
+}
+.shell-btn:hover { border-color: var(--sh-ink-3); }
+.shell-btn--primary { background: var(--sh-accent); border-color: var(--sh-accent); color: #fff8ec; }
+.shell-btn--primary:hover { background: var(--sh-accent-2); border-color: var(--sh-accent-2); }
+.shell-btn:disabled { opacity: 0.6; cursor: progress; }
+.shell-page :focus-visible { outline: 2px solid var(--sh-accent); outline-offset: 2px; }
+
+.shell-lang { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: #efe2cb; }
+.shell-lang button { min-height: 2.25rem; padding: 0 0.8rem; border: 0; border-radius: 999px; background: none; color: var(--sh-ink-2); font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
+.shell-lang button[aria-pressed="true"] { background: var(--sh-paper); color: var(--sh-ink); box-shadow: 0 1px 2px rgba(60, 40, 18, 0.18); }
+
+.shell-field { display: grid; gap: 0.35rem; margin-top: 1rem; }
+.shell-field label { font-size: 0.875rem; font-weight: 600; }
+.shell-pw { position: relative; }
+.shell-pw input {
+  width: 100%; min-height: 3rem; padding: 0 5rem 0 0.9rem; border-radius: 12px; border: 1px solid #c9b08a; background: #fff;
+  color: var(--sh-ink); font: inherit; font-size: 1rem;
+}
+.shell-pw input:focus { outline: none; border-color: var(--sh-accent); box-shadow: 0 0 0 3px rgba(138, 75, 22, 0.2); }
+.shell-pw input[aria-invalid="true"] { border-color: var(--sh-danger); }
+.shell-pw button {
+  position: absolute; right: 0.35rem; top: 50%; transform: translateY(-50%); min-height: 2.25rem; padding: 0 0.75rem;
+  border: 0; border-radius: 8px; background: none; color: var(--sh-accent); font: inherit; font-size: 0.875rem; font-weight: 700; cursor: pointer;
+}
+.shell-hint { font-size: 0.8125rem; color: var(--sh-ink-3) !important; }
+.shell-error { margin-top: 0.75rem !important; padding: 0.6rem 0.8rem; border-radius: 10px; background: #f8e3dc; border: 1px solid #e6b8ab; color: #6e1f13 !important; font-size: 0.9063rem; }
+
+@media (max-width: 420px) {
+  .shell-card { padding: 1.35rem 1.15rem 1.2rem; }
+  .shell-actions { flex-direction: column-reverse; }
+  .shell-actions .shell-btn { width: 100%; }
+}
+
+/* ── The connection banner ── */
+.shell-banner-zone {
+  position: fixed; left: 50%; top: max(0.6rem, env(safe-area-inset-top)); z-index: 200; transform: translateX(-50%);
+  width: max-content; max-width: calc(100vw - 1.5rem); pointer-events: none;
+}
+.shell-banner {
+  display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.5rem 0.5rem 0.9rem; border-radius: 999px; pointer-events: auto;
+  background: #2a2119; color: #fff6e6; font-family: var(--font-sans, system-ui, sans-serif); font-size: 0.875rem; line-height: 1.4;
+  box-shadow: 0 10px 30px -10px rgba(20, 12, 4, 0.6); animation: shell-drop 0.3s cubic-bezier(.2, .8, .2, 1) both;
+}
+.shell-banner.is-back { padding-right: 0.9rem; background: #24502f; }
+.shell-banner-dot { flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: #f0b44c; }
+.shell-banner.is-offline .shell-banner-dot { background: #e0705c; }
+.shell-banner.is-back .shell-banner-dot { background: #9be0ad; }
+.shell-banner-x {
+  flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; border: 0; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08); color: inherit; cursor: pointer;
+}
+.shell-banner-x:hover { background: rgba(255, 255, 255, 0.16); }
+.shell-banner-x svg { width: 0.8rem; height: 0.8rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+@keyframes shell-drop { from { opacity: 0; transform: translateY(-8px); } }
+@media (max-width: 480px) { .shell-banner { border-radius: 16px; font-size: 0.8125rem; } }
+@media (prefers-reduced-motion: reduce) { .shell-banner { animation: none; } }

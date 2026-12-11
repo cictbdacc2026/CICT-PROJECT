@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useLang } from '../i18n'
 import { SITE } from '../site'
+import { ChangePassword, DeleteAccount, DownloadData, LEGAL, SignOutEverywhere, TwoStep } from '../account/AccountParts'
 import { Icon, LangToggle } from './ui'
+
+// the account forms (account/AccountParts.jsx) in the phone site's style
+const PHONE = {
+  form: 'm-acct-form', field: 'm-field', hint: 'm-field-hint', error: 'm-acct-error', ok: 'm-acct-ok', lede: 'm-small',
+  actions: 'm-acct-actions', btn: 'm-btn m-btn--grow', primary: 'm-btn m-btn--primary m-btn--grow',
+  danger: 'm-btn m-btn--danger-solid m-btn--grow', dangerQuiet: 'm-btn m-btn--danger m-btn--block', dangerBox: 'm-acct-danger',
+  pw: 'm-pw', pwShow: 'm-pw-show', codes: 'm-acct-codes', steps: 'm-acct-steps', qrRow: 'm-acct-qr-row', qr: 'm-acct-qr',
+  secret: 'm-acct-secret', link: 'm-link', codeInput: 'm-acct-code',
+}
 
 // The visitor's account, the language, putting the site on the home screen,
 // and the Institute's own details.
@@ -76,6 +86,31 @@ export default function AccountTab({ session, onSignOut }) {
           </section>
         )}
 
+        <section className="m-group" aria-labelledby="m-acct-title">
+          <h2 id="m-acct-title" className="m-group-title">{t('Your account', 'உங்கள் கணக்கு')}</h2>
+          <details className="m-row m-disclose">
+            <summary>{t('Change password', 'கடவுச்சொல்லை மாற்று')}<Icon name="chevron" className="m-icon m-disclose-chev" /></summary>
+            <ChangePassword look={PHONE} />
+          </details>
+          <details className="m-row m-disclose">
+            <summary>
+              <span className="m-disclose-label">{t('Two-step sign-in', 'இரண்டு-படி உள்நுழைவு')}
+                <span className={`m-disclose-state${user.two_factor ? ' is-on' : ''}`}>{user.two_factor ? t('On', 'இயக்கத்தில்') : t('Off', 'நிறுத்தத்தில்')}</span>
+              </span>
+              <Icon name="chevron" className="m-icon m-disclose-chev" />
+            </summary>
+            <TwoStep look={PHONE} />
+          </details>
+          <details className="m-row m-disclose">
+            <summary>{t('Download my readings', 'என் வாசிப்புகளைப் பதிவிறக்கு')}<Icon name="chevron" className="m-icon m-disclose-chev" /></summary>
+            <DownloadData look={PHONE} />
+          </details>
+          <details className="m-row m-disclose">
+            <summary>{t('Sign out everywhere', 'எல்லா இடங்களிலிருந்தும் வெளியேறு')}<Icon name="chevron" className="m-icon m-disclose-chev" /></summary>
+            <SignOutEverywhere look={PHONE} />
+          </details>
+        </section>
+
         <section className="m-group" aria-labelledby="m-help-title">
           <h2 id="m-help-title" className="m-group-title">{t('Help', 'உதவி')}</h2>
           <details className="m-row m-disclose">
@@ -104,11 +139,18 @@ export default function AccountTab({ session, onSignOut }) {
           <a className="m-row m-row--link" href={`mailto:${SITE.email}`}><Icon name="mail" /><span>{SITE.email}</span></a>
           <a className="m-row m-row--link" href={SITE.links[0].href} target="_blank" rel="noopener noreferrer"><Icon name="link" /><span>{t(SITE.links[0].en, SITE.links[0].ta)}</span></a>
           <a className="m-row m-row--link" href={SITE.links[1].href} target="_blank" rel="noopener noreferrer"><Icon name="link" /><span>{t(SITE.links[1].en, SITE.links[1].ta)}</span></a>
+          <a className="m-row m-row--link" href={LEGAL.privacy} target="_blank" rel="noopener"><Icon name="info" /><span>{t('Privacy notice', 'தனியுரிமை அறிவிப்பு')}</span></a>
+          <a className="m-row m-row--link" href={LEGAL.terms} target="_blank" rel="noopener"><Icon name="info" /><span>{t('Terms of use', 'பயன்பாட்டு விதிமுறைகள்')}</span></a>
         </section>
 
         <button type="button" className="m-btn m-btn--block m-btn--danger" onClick={onSignOut}>
           <Icon name="out" />{t('Sign out', 'வெளியேறு')}
         </button>
+
+        <section className="m-acct-delete" aria-labelledby="m-delete-title">
+          <h2 id="m-delete-title" className="m-group-title">{t('Delete account', 'கணக்கை நீக்கு')}</h2>
+          <DeleteAccount look={PHONE} />
+        </section>
       </main>
     </div>
   )

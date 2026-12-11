@@ -42,7 +42,16 @@ export const QUALITY_STEPS = LITE
   ? ratios.map(ratio => ({ ratio, shadow: 0, every: 1 }))
   : [...ratios.map(ratio => ({ ratio, shadow: HIGH && ratio >= 1.5 ? 4096 : 2048, every: 1 })),
       { ratio: 1, shadow: 1024, every: 1 }, { ratio: 1, shadow: 1024, every: 3 }, { ratio: 1, shadow: 512, every: 6 }]
-const startRatio = HIGH ? top : LITE ? 1 : 1.25
+// Where it starts. What a graphics chip keeps up with is set by the pixels it
+// draws each frame, so a very large window (an ultra-wide, 4K or portrait
+// monitor) starts less sharp than the tier alone would say: measured on a
+// laptop's built-in graphics, 1440×900 at 1.5 ran at 29 frames a second, a
+// 3440×1440 window at the same ratio at 17. The scene still sharpens itself
+// when the chip has room to spare (Stage3D), and steps down when it has not.
+const PIXEL_BUDGET = HIGH ? 3.7e6 : 2.6e6
+const area = win ? win.innerWidth * win.innerHeight : 0
+const wanted = HIGH ? top : LITE ? 1 : 1.25
+const startRatio = ratios.find(r => r <= wanted && area * r * r <= PIXEL_BUDGET) ?? ratios[ratios.length - 1]
 export const START_STEP = QUALITY_STEPS.findIndex(s => s.ratio === startRatio)
 export const START_RATIO = startRatio
 

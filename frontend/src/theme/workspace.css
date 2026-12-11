@@ -36,6 +36,9 @@
   --w-accent-ink: #fff8ec;
   --w-gold: #b8892f;
   --w-ok: #2c5e3a;
+  --w-danger: #9f2a1f;
+  --w-danger-2: #85221a;
+  --w-danger-soft: rgba(159, 42, 31, 0.09);
   /* on the sandstone itself, outside the cards */
   --w-ground-ink-2: #45372a;
   --w-ground-accent: #5f390c;
@@ -60,7 +63,7 @@
 .wsp-kicker { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--w-ground-accent); }
 .wsp-titles h1 { margin-top: 0.2rem; font-family: var(--font-display); font-weight: 600; font-size: clamp(1.75rem, 2.6vw, 2.25rem); line-height: 1.1; color: var(--w-ink); }
 :lang(ta) .wsp-titles h1 { font-size: clamp(1.5rem, 2.2vw, 1.9rem); line-height: 1.3; }
-.wsp-steps { list-style: none; display: flex; align-items: center; }
+.wsp-steps { list-style: none; display: flex; flex-wrap: wrap; row-gap: 0.4rem; align-items: center; max-width: 100%; }
 .wsp-steps li { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; color: var(--w-ground-ink-2); white-space: nowrap; }
 .wsp-steps li + li::before { content: ''; width: 1.75rem; height: 1px; margin: 0 0.6rem; background: var(--w-ground-line); }
 .wsp-steps li span {
@@ -547,6 +550,22 @@
 .wsp-entry-body { display: grid; gap: 1rem; padding: 1rem 1rem 1.15rem; }
 .wsp-entry-body section + section { padding-top: 1rem; border-top: 1px dashed var(--w-line-2); }
 .wsp-entry-body .wsp-ta-carved { font-size: 1.0625rem; }
+/* deleting a reading: a quiet button at the foot of the opened entry, which
+   turns into the question in place (reading/DeleteReading.jsx) */
+.wsp-entry-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.6rem 1rem; padding-top: 0.85rem; border-top: 1px dashed var(--w-line-2); }
+.wsp-entry-foot.is-asking { justify-content: space-between; padding: 0.75rem 0.85rem; border: 1px solid rgba(159, 42, 31, 0.28); border-radius: 10px; background: var(--w-danger-soft); }
+.wsp-entry-ask { flex: 1 1 15rem; margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--w-ink); }
+.wsp-entry-ask [role="alert"] { color: var(--w-danger); font-weight: 600; }
+.wsp-entry-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.wsp-btn--quiet { background: transparent; border-color: transparent; color: var(--w-ink-3); }
+.wsp-btn--quiet:hover { background: var(--w-danger-soft); border-color: transparent; color: var(--w-danger); }
+.wsp-btn--danger { background: var(--w-danger); border-color: var(--w-danger); color: var(--w-accent-ink); box-shadow: 0 1px 2px rgba(72, 24, 18, 0.2); }
+.wsp-btn--danger:hover { background: var(--w-danger-2); border-color: var(--w-danger-2); }
+.wsp-btn[aria-disabled="true"] { cursor: progress; opacity: 0.75; }
+.wsp-btn--small .wsp-btn-icon { width: 1rem; height: 1rem; }
+.wsp-history-head h2:focus:not(:focus-visible) { outline: none; }
+.wsp-history-list > li.is-leaving { animation: wsp-leave 0.22s ease forwards; pointer-events: none; }
+@keyframes wsp-leave { to { opacity: 0; transform: translateY(-0.25rem) scale(0.985); } }
 .wsp-history-more { display: flex; justify-content: center; margin-top: 1rem; }
 .wsp-history-error { margin-top: 0.9rem; font-size: 0.875rem; color: var(--w-ground-ink-2); }
 .wsp-history-skel { list-style: none; display: grid; gap: 0.5rem; margin-top: 1rem; }
@@ -582,6 +601,12 @@
   .wsp-option-cta { display: none; }
   .wsp-option-points { margin: 0.1rem 0 0; }
   .wsp-dialog { padding: 1.35rem 1.15rem 1.15rem; }
+}
+/* the Tamil step names are longer: numbers only from a wider window */
+@media (max-width: 760px) {
+  :lang(ta) .wsp-steps li + li::before { width: 1rem; margin: 0 0.45rem; }
+  :lang(ta) .wsp-steps li:not(.is-now) { font-size: 0; gap: 0; }
+  :lang(ta) .wsp-steps li:not(.is-now) span { font-size: 0.75rem; }
 }
 @media (max-width: 640px) {
   .wsp-head { gap: 0.85rem; margin-bottom: 1.25rem; padding-bottom: 1rem; }
@@ -643,6 +668,39 @@
 :lang(ta) .wsp-seg button { font-size: 0.75rem; }
 :lang(ta) .wsp-label { text-transform: none; }
 @media (prefers-reduced-motion: reduce) {
-  .wsp-pic-busy::after, .wsp-pic.is-phase-0 .wsp-line.is-on polygon, .wsp-read, .wsp-spin, .wsp-dialog-layer, .wsp-dialog, .wsp-result, .reveal-ch, .reveal-all, .wsp-process, .wsp-live, .wsp-meter > span::after, .wsp-cam-view::after, .wsp-history-skel li { animation: none !important; }
+  .wsp-pic-busy::after, .wsp-pic.is-phase-0 .wsp-line.is-on polygon, .wsp-read, .wsp-spin, .wsp-dialog-layer, .wsp-dialog, .wsp-result, .reveal-ch, .reveal-all, .wsp-process, .wsp-live, .wsp-meter > span::after, .wsp-cam-view::after, .wsp-history-skel li, .wsp-history-list > li.is-leaving { animation: none !important; }
   .wsp-entry-chev { transition: none; }
 }
+
+/* ── "Report a wrong reading", under a reading (reading/ReportReading.jsx) ── */
+.wsp-report { margin-top: 0.85rem; }
+.wsp-report-open {
+  display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.25rem; padding: 0.3rem 0.2rem; border: 0; background: none; cursor: pointer;
+  color: var(--w-ink-2); font: inherit; font-size: 0.8438rem; font-weight: 600; text-decoration: underline; text-decoration-color: var(--w-line-2); text-underline-offset: 3px;
+}
+.wsp-report-open:hover { color: var(--w-ink); text-decoration-color: currentColor; }
+.wsp-report-open svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.wsp-report-form { display: grid; gap: 0.85rem; max-width: 40rem; padding: 1rem 1.1rem; border-radius: 12px; background: var(--w-raised-hi); border: 1px solid var(--w-line); }
+.wsp-report-kinds { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.wsp-report-title { float: left; width: 100%; margin-bottom: 0.5rem; padding: 0; font-size: 0.9375rem; font-weight: 600; color: var(--w-ink); }
+.wsp-report-kind { position: relative; display: inline-flex; }
+.wsp-report-kind input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.wsp-report-kind span {
+  display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0.3rem 0.85rem; border-radius: 999px;
+  border: 1px solid var(--w-line-2); background: var(--w-raised); color: var(--w-ink-2); font-size: 0.8438rem; font-weight: 600;
+}
+.wsp-report-kind input:checked + span { background: var(--w-accent); border-color: var(--w-accent); color: var(--w-accent-ink); }
+.wsp-report-kind input:focus-visible + span { outline: 2px solid var(--w-accent); outline-offset: 2px; }
+.wsp-report-field { display: grid; gap: 0.35rem; }
+.wsp-report-field label { font-size: 0.8125rem; font-weight: 600; color: var(--w-ink); }
+.wsp-report-field textarea {
+  width: 100%; min-height: 5rem; padding: 0.6rem 0.8rem; border-radius: 10px; border: 1px solid var(--w-line-2); background: #fbf4e7;
+  color: var(--w-ink); font: inherit; font-size: 0.9375rem; line-height: 1.5; resize: vertical;
+}
+.wsp-report-field textarea:focus { outline: none; border-color: var(--w-accent); box-shadow: 0 0 0 3px rgba(150, 100, 35, 0.2); }
+.wsp-report-hint { font-size: 0.8125rem; color: var(--w-ink-3); }
+.wsp-report-error { padding: 0.55rem 0.75rem; border-radius: 8px; background: #f6dfd3; color: #6e1f13; font-size: 0.875rem; }
+.wsp-report-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem; }
+.wsp-report-ok { display: inline-block; padding: 0.5rem 0.85rem; border-radius: 10px; background: rgba(44, 94, 58, 0.1); color: var(--w-ok); font-size: 0.875rem; font-weight: 600; }
+.wsp-report-ok:focus { outline: none; }
+

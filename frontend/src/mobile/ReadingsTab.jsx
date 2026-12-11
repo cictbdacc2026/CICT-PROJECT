@@ -1,21 +1,34 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLang } from '../i18n'
 import { listReadings } from '../auth'
 import { CopyButton } from '../reading/ReadingParts'
 import { groupByDay, readingTexts } from '../reading/history'
+import DeleteReading, { useDeleteReading, useListDeletes } from '../reading/DeleteReading'
 import { ShareButton } from './ReadTab'
 import { Icon } from './ui'
 
 // Every reading the visitor has made (the last 50), newest first, grouped by
-// day. Each opens in place to its full text, to copy or share.
+// day. Each opens in place to its full text, to copy, share or delete.
 
-function Entry({ r, when }) {
+const MAX = 50 // the server sends the last 50
+const LOOK = {
+  row: 'm-del',
+  ask: 'm-btn m-btn--small m-btn--danger',
+  icon: 'm-icon',
+  question: 'm-del-ask',
+  actions: 'm-del-actions',
+  keep: 'm-btn m-btn--grow',
+  confirm: 'm-btn m-btn--grow m-btn--danger-solid',
+}
+
+function Entry({ r, when, onDeleted, summaryRef }) {
   const { t } = useLang()
   const { tamil, modern } = readingTexts(r)
+  const del = useDeleteReading(r.id, onDeleted)
   return (
-    <li>
+    <li className={del.phase === 'gone' ? 'is-leaving' : undefined}>
       <details className="m-entry">
-        <summary>
+        <summary ref={summaryRef}>
           <span className="m-entry-top">
             <span className="m-entry-time">{when}</span>
             {r.filename && <span className="m-entry-file">{r.filename}</span>}
@@ -43,7 +56,10 @@ function Entry({ r, when }) {
               <p className="m-en" lang="en">{r.english}</p>
             </section>
           )}
-          <ShareButton title={t('A Tamil inscription, read', 'படித்த தமிழ்க் கல்வெட்டு')} text={[tamil, modern, r.english].filter(Boolean).join('\n\n')} className="m-btn m-btn--small" />
+          <div className="m-entry-foot">
+            <ShareButton title={t('A Tamil inscription, read', 'படித்த தமிழ்க் கல்வெட்டு')} text={[tamil, modern, r.english].filter(Boolean).join('\n\n')} className="m-btn m-btn--small" />
+            <DeleteReading del={del} look={LOOK} />
+          </div>
         </div>
       </details>
     </li>
@@ -62,11 +78,21 @@ export default function ReadingsTab({ visible, onRead }) {
   // fresh each time the tab is opened (a reading may have finished meanwhile)
   useEffect(() => { if (visible) load() }, [visible, load])
   const groups = groupByDay(state.list, t, lang)
+  const { heading, leaving, note, itemRef } = useListDeletes(state.list, t('Reading deleted.', 'முடிவு நீக்கப்பட்டது.'))
+  const size = useRef(0)
+  size.current = state.list.length
+  const onDeleted = useCallback(id => {
+    const full = size.current >= MAX // older readings, past the last 50, move up into the list
+    leaving(id)
+    setState(s => ({ ...s, list: s.list.filter(r => r.id !== id) }))
+    if (full) load()
+  }, [leaving, load])
 
   return (
     <div className="m-pane">
       <main id="m-main" className="m-pane-main">
-        <h1 className="m-title">{t('Your readings', 'உங்கள் முடிவுகள்')}</h1>
+        <p className="m-hidden" aria-live="polite">{note}</p>
+        <h1 className="m-title" ref={heading} tabIndex={-1}>{t('Your readings', 'உங்கள் முடிவுகள்')}</h1>
         <p className="m-lede">{state.list.length
           ? t(`${state.list.length === 50 ? 'Your last 50 readings' : `${state.list.length} ${state.list.length === 1 ? 'reading' : 'readings'}`}, kept in your account.`, `உங்கள் கணக்கில் ${state.list.length} முடிவுகள் சேமிக்கப்பட்டுள்ளன.`)
           : t('Every reading you make is kept here, in your account.', 'நீங்கள் படிக்கும் ஒவ்வொரு கல்வெட்டும் இங்கே, உங்கள் கணக்கில் சேமிக்கப்படும்.')}</p>
@@ -99,7 +125,7 @@ export default function ReadingsTab({ visible, onRead }) {
           <section key={g.key} className="m-day" aria-label={g.label}>
             <h2 className="m-day-title">{g.label}</h2>
             <ul className="m-entries">
-              {g.items.map(({ r, when }) => <Entry key={r.id} r={r} when={when} />)}
+              {g.items.map(({ r, when }) => <Entry key={r.id} r={r} when={when} onDeleted={onDeleted} summaryRef={itemRef(r.id)} />)}
             </ul>
           </section>
         ))}

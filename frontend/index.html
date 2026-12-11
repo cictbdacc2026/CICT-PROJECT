@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="Tamil Inscription Reading System: character identification, expert verification and draft translation of Tamil inscriptions." />
+    <meta name="description" content="Read Tamil inscriptions from a photograph: the letters as carved, in modern Tamil and in English. A free service of the Central Institute of Classical Tamil, Chennai." />
     <title>Tamil Inscription Reading System | Central Institute of Classical Tamil</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%237a1f24'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='white'%3E%E0%AE%A4%3C/text%3E%3C/svg%3E" />
     <!-- installable on a phone's home screen: the phone site, in its own window -->
@@ -17,7 +17,7 @@
     <style>
       /* until the site's own styles arrive: the phone site's paper, or the 3D walk's sky */
       html { background: #f6f1e7; }
-      html.boot-sky { background: #3a66a5; }
+      html.boot-sky { background: #3e5388; }
     </style>
     <script>
       // Which site this visit opens (the same tests as src/siteKind.js and
@@ -57,9 +57,10 @@
             if (type) l.type = type
             document.head.appendChild(l)
           }
-          add('/fonts/cormorant-garamond-latin.woff2', 'font', 'font/woff2')
-          add(lite ? '/models/gopuram_s.glb' : '/models/gopuram.glb', 'fetch', 'model/gltf-binary')
-          add(lite ? '/hdri/sky_2k.jpg?v=6' : '/hdri/sky_4k.jpg?v=6', 'image')
+          var base = '%BASE_URL%' // the site's folder (vite.config.js)
+          add(base + 'fonts/cormorant-garamond-latin.woff2', 'font', 'font/woff2')
+          add(base + (lite ? 'models/gopuram_s.glb' : 'models/gopuram.glb'), 'fetch', 'model/gltf-binary')
+          add(base + (lite ? 'hdri/sky_2k.jpg?v=7' : 'hdri/sky_4k.jpg?v=7'), 'image')
         } catch (e) { /* no storage: the files load with the scene */ }
       })()
     </script>

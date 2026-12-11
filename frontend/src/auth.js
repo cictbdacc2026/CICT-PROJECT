@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { serverText } from './serverText'
 
 // Sign-in state shared by the whole app. The session (token + user) is kept in
 // localStorage so a reload keeps the visitor signed in until the token expires.
@@ -33,18 +34,37 @@ export const signOut = () => write(null)
 
 // Every request to the backend carries the token; a 401 from it ends the session.
 const isBackend = url => typeof url === 'string' && url.startsWith(BACKEND_URL)
-const isAuthCall = url => isBackend(url) && /\/auth\/(login|register)$/.test(url)
+// calls made before there is a session: their 401 is a wrong password or code, not an ended session
+const isAuthCall = url => isBackend(url) && /\/auth\/(login|login\/2fa|register|forgot|reset|reset\/check|config)$/.test(url)
+
+// The connection banner (ConnectionBanner.jsx) listens for these: the backend
+// did not answer at all (not an error reply: no reply), or answered again.
+const say = (name, detail) => { try { window.dispatchEvent(new CustomEvent(name, { detail })) } catch { /* old browser */ } }
+export const SERVER_DOWN = 'cict:server-down'
+export const SERVER_UP = 'cict:server-up'
+
+// The browser's own fetch, for calls that must not touch the session or the
+// connection banner (shell/reportError.js sends errors with it).
+export let quietFetch = (...args) => fetch(...args)
 
 if (typeof window !== 'undefined' && !window.__cictAuthTransport) {
   window.__cictAuthTransport = true
   const tunnelHeaders = { 'Bypass-Tunnel-Reminder': 'true', 'ngrok-skip-browser-warning': 'true' }
 
   const origFetch = window.fetch.bind(window)
+  quietFetch = origFetch
   window.fetch = async (url, options = {}) => {
     const href = typeof url === 'string' ? url : url?.url
     const headers = { ...(options.headers || {}), ...tunnelHeaders }
     if (isBackend(href) && session?.token && !headers.Authorization) headers.Authorization = `Bearer ${session.token}`
-    const res = await origFetch(url, { ...options, headers })
+    let res
+    try {
+      res = await origFetch(url, { ...options, headers })
+    } catch (err) {
+      if (isBackend(href) && err?.name !== 'AbortError') say(SERVER_DOWN)
+      throw err
+    }
+    if (isBackend(href)) say(SERVER_UP)
     if (res.status === 401 && isBackend(href) && !isAuthCall(href) && session) write(null)
     return res
   }
@@ -54,8 +74,13 @@ if (typeof window !== 'undefined' && !window.__cictAuthTransport) {
     if (isBackend(cfg.url) && session?.token) cfg.headers.Authorization = `Bearer ${session.token}`
     return cfg
   })
-  axios.interceptors.response.use(r => r, err => {
-    if (err?.response?.status === 401 && isBackend(err.config?.url) && !isAuthCall(err.config?.url) && session) write(null)
+  axios.interceptors.response.use(r => {
+    if (isBackend(r.config?.url)) say(SERVER_UP)
+    return r
+  }, err => {
+    const url = err?.config?.url
+    if (isBackend(url) && !err.response && !axios.isCancel(err) && err.code !== 'ECONNABORTED') say(SERVER_DOWN)
+    if (err?.response?.status === 401 && isBackend(url) && !isAuthCall(url) && session) write(null)
     return Promise.reject(err)
   })
 }
@@ -69,7 +94,7 @@ async function call(path, body, method = body ? 'POST' : 'GET') {
       body: body ? JSON.stringify(body) : undefined,
     })
   } catch {
-    throw new Error('The server cannot be reached. Check that the backend is running.')
+    throw failure('The reading service cannot be reached. Check the connection and try again.', 0)
   }
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
@@ -77,24 +102,54 @@ async function call(path, body, method = body ? 'POST' : 'GET') {
     const msg = typeof d === 'string' ? d
       : Array.isArray(d) ? d.map(x => {
           const field = x?.loc?.[x.loc.length - 1]
-          if (field === 'password') return 'The password needs at least 8 characters.'
+          if (field === 'password' || field === 'new_password') return 'The password needs at least 8 characters.'
+          if (field === 'code') return 'Enter the 6-digit code.'
+          if (field === 'message') return 'Say what looks wrong.'
           if (field === 'name') return 'Enter your name.'
           if (field === 'email') return 'Enter a valid email address.'
           return x?.msg
         }).filter(Boolean)[0]
       : null
-    const e = new Error(msg || 'Something went wrong. Please try again.')
-    e.status = res.status
+    const e = failure(msg || 'Something went wrong. Please try again.', res.status)
+    e.limit = res.headers.get('X-Limit') || null
     throw e
   }
   return data
 }
 
+// An error to show: its message in the site's language (serverText.js), the server's
+// English kept as e.en for code that needs to tell one message from another.
+function failure(en, status) {
+  const e = new Error(serverText(en))
+  e.en = en
+  e.status = status
+  return e
+}
+
+// With two-step sign-in on, a right password gives { mfa_required, mfa_token }
+// instead of a session: the code then goes to signInCode.
 export async function signIn(email, password) {
   const s = await call('/auth/login', { email, password })
+  if (s.mfa_required) return s
   write(s)
   return s
 }
+
+export async function signInCode(mfaToken, code) {
+  const s = await call('/auth/login/2fa', { mfa_token: mfaToken, code: code.trim() })
+  write(s)
+  return s
+}
+
+// What this server offers at sign-in ({ password_reset }), asked once per visit.
+let config = null
+export const getAuthConfig = () => {
+  config ||= call('/auth/config').catch(() => { config = null; return { password_reset: false } })
+  return config
+}
+export const forgotPassword = email => call('/auth/forgot', { email })
+export const checkResetLink = token => call('/auth/reset/check', { token }).then(d => !!d.valid)
+export const resetPassword = (token, newPassword) => call('/auth/reset', { token, new_password: newPassword })
 
 export async function register(name, email, password) {
   const s = await call('/auth/register', { name, email, password })
@@ -116,12 +171,52 @@ export async function refreshSession() {
   }
 }
 
+// The signed-in visitor's own account
+export async function changePassword(currentPassword, newPassword) {
+  const s = await call('/auth/password', { current_password: currentPassword, new_password: newPassword })
+  write(s) // a new session: the old one, and every other device's, has ended
+  return s
+}
+export async function signOutEverywhere() {
+  await call('/auth/logout-all', {})
+  write(null)
+}
+export async function deleteAccount(password) {
+  await call('/auth/me/delete', { password })
+  write(null)
+}
+export const exportMyData = () => call('/auth/readings/export')
+export const twoStepSetup = () => call('/auth/2fa/setup', {})
+export async function twoStepEnable(code) {
+  const d = await call('/auth/2fa/enable', { code: code.trim() })
+  if (session) write({ ...session, user: { ...session.user, two_factor: true } })
+  return d
+}
+export async function twoStepDisable(password, code) {
+  const d = await call('/auth/2fa/disable', { password, code: code.trim() })
+  if (session) write({ ...session, user: { ...session.user, two_factor: false } })
+  return d
+}
+
 export const saveReading = reading => call('/auth/readings', reading).catch(() => null)
 // the signed-in visitor's own readings, newest first (the last 50)
 export const listReadings = () => call('/auth/readings').then(d => d.readings || [])
+// removes one of them for good (the server refuses anyone else's)
+export const deleteReading = id => call(`/auth/readings/${id}`, undefined, 'DELETE')
 
 // Access control (administrators only)
 export const listUsers = () => call('/auth/users')
 export const createUser = account => call('/auth/users', account)
 export const updateUser = (id, change) => call(`/auth/users/${id}`, change, 'PATCH')
 export const deleteUser = id => call(`/auth/users/${id}`, undefined, 'DELETE')
+
+// "This reading is wrong": visitors send, administrators review
+export const sendReport = report => call('/reports', report)
+export const listReports = (status = 'open') => call(`/reports?status=${encodeURIComponent(status)}`)
+export const updateReport = (id, change) => call(`/reports/${id}`, change, 'PATCH')
+
+// The administrators' System page
+export const systemStatus = () => call('/admin/system')
+export const listActivity = before => call(`/admin/activity?limit=100${before ? `&before=${before}` : ''}`)
+export const listBrowserErrors = () => call('/admin/client-errors')
+export const clearBrowserErrors = () => call('/admin/client-errors', undefined, 'DELETE')

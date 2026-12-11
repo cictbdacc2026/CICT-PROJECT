@@ -1,23 +1,35 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLang } from '../i18n'
 import { listReadings } from '../auth'
 import { CopyButton } from './ReadingParts'
 import { groupByDay, readingTexts } from './history'
+import DeleteReading, { useDeleteReading, useListDeletes } from './DeleteReading'
 
 // The visitor's saved readings, under the upload area of the workspace: the
-// latest few, grouped by day, each opening in place to its full text. Loaded
-// each time the workspace is open (`active`); nothing is shown until there is
-// at least one reading.
+// latest few, grouped by day, each opening in place to its full text, to copy
+// or delete. Loaded each time the workspace is open (`active`); nothing is
+// shown until there is at least one reading.
 
 const FIRST = 4
+const MAX = 50 // the server sends the last 50
+const LOOK = {
+  row: 'wsp-entry-foot',
+  ask: 'wsp-btn wsp-btn--small wsp-btn--quiet',
+  icon: 'wsp-btn-icon',
+  question: 'wsp-entry-ask',
+  actions: 'wsp-entry-actions',
+  keep: 'wsp-btn wsp-btn--small',
+  confirm: 'wsp-btn wsp-btn--small wsp-btn--danger',
+}
 
-function Entry({ r, when }) {
+function Entry({ r, when, onDeleted, summaryRef }) {
   const { t } = useLang()
   const { tamil, modern, english } = readingTexts(r)
+  const del = useDeleteReading(r.id, onDeleted)
   return (
-    <li>
+    <li className={del.phase === 'gone' ? 'is-leaving' : undefined}>
       <details className="wsp-entry">
-        <summary>
+        <summary ref={summaryRef}>
           <span className="wsp-entry-time">{when}</span>
           <span className="wsp-entry-text">
             <span className="wsp-entry-ta" lang="ta">{tamil || t('(no letters read)', '(எழுத்துகள் இல்லை)')}</span>
@@ -47,6 +59,7 @@ function Entry({ r, when }) {
               <p className="wsp-en" lang="en">{english}</p>
             </section>
           )}
+          <DeleteReading del={del} look={LOOK} />
         </div>
       </details>
     </li>
@@ -68,16 +81,31 @@ export default function SavedReadings({ active }) {
   useEffect(() => (active ? load() : undefined), [active, load])
 
   const { status, list } = state
-  if (status === 'idle' || (status === 'done' && !list.length)) return null
-  const groups = groupByDay(all ? list : list.slice(0, FIRST), t, lang)
-  const count = list.length >= 50
+  const shown = all ? list : list.slice(0, FIRST)
+  const { heading, leaving, note, itemRef } = useListDeletes(shown, t('Reading deleted.', 'முடிவு நீக்கப்பட்டது.'))
+  const size = useRef(0)
+  size.current = list.length
+  const onDeleted = useCallback(id => {
+    const full = size.current >= MAX // older readings, past the last 50, move up into the list
+    leaving(id)
+    setState(s => ({ ...s, list: s.list.filter(r => r.id !== id) }))
+    if (full) load()
+  }, [leaving, load])
+
+  // the announcement's place is kept even while there is no list, so that the
+  // last reading's going is still read out
+  const live = <p className="visually-hidden" aria-live="polite">{note}</p>
+  if (status === 'idle' || (status === 'done' && !list.length)) return <>{live}</>
+  const groups = groupByDay(shown, t, lang)
+  const count = list.length >= MAX
     ? t('Your last 50', 'கடைசி 50')
     : t(`${list.length} kept in your account`, `உங்கள் கணக்கில் ${list.length}`)
 
-  return (
+  return (<>
+    {live}
     <section className="wsp-history" aria-labelledby="wsp-history-title">
       <header className="wsp-history-head">
-        <h2 id="wsp-history-title">{t('Your readings', 'உங்கள் முடிவுகள்')}</h2>
+        <h2 id="wsp-history-title" ref={heading} tabIndex={-1}>{t('Your readings', 'உங்கள் முடிவுகள்')}</h2>
         {list.length > 0 && <p>{count}</p>}
       </header>
 
@@ -98,7 +126,7 @@ export default function SavedReadings({ active }) {
         <div key={g.key} className="wsp-history-day">
           <h3>{g.label}</h3>
           <ul className="wsp-history-list">
-            {g.items.map(({ r, when }) => <Entry key={r.id} r={r} when={when} />)}
+            {g.items.map(({ r, when }) => <Entry key={r.id} r={r} when={when} onDeleted={onDeleted} summaryRef={itemRef(r.id)} />)}
           </ul>
         </div>
       ))}
@@ -111,5 +139,5 @@ export default function SavedReadings({ active }) {
         </div>
       )}
     </section>
-  )
+  </>)
 }

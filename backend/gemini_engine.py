@@ -7,10 +7,13 @@ If GEMINI_API_KEY is absent or API call fails/times out, seamlessly returns None
 
 import os
 import json
+import logging
 import time
 import urllib.request
 import urllib.error
 from typing import List, Optional, Dict
+
+log = logging.getLogger("epigraphy.gemini")
 
 # Attempt to load dotenv if available
 try:
@@ -152,17 +155,18 @@ def gemini_epigraphic_refine(raw_characters: List[str], top_variations: Optional
 
     for attempt, model_name in enumerate(attempts):
         if attempt == len(models_to_try):
-            print("[GEMINI] All models busy; retrying after a short pause...")
+            log.info("All models busy; retrying after a short pause")
             time.sleep(2.5)
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={key}"
+        # the key travels in a header, never in the address (addresses end up in logs)
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
         try:
             req = urllib.request.Request(
                 url,
                 data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
+                headers={"Content-Type": "application/json", "x-goog-api-key": key},
                 method="POST"
             )
-            print(f"[GEMINI] Sending epigraphic prompt to {model_name} (Free Tier)...")
+            log.info("Sending the reading to %s", model_name)
             with urllib.request.urlopen(req, timeout=45) as response:
                 res_data = json.loads(response.read().decode("utf-8"))
 
@@ -173,7 +177,7 @@ def gemini_epigraphic_refine(raw_characters: List[str], top_variations: Optional
             parts = candidates[0].get("content", {}).get("parts", [])
             text_content = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
             if not text_content:
-                print(f"[GEMINI WARN] {model_name} returned an empty reply. Trying next model...")
+                log.warning("%s returned an empty reply; trying the next model", model_name)
                 continue
             import re
             json_match = re.search(r'\{.*\}', text_content, re.DOTALL)
@@ -209,22 +213,22 @@ def gemini_epigraphic_refine(raw_characters: List[str], top_variations: Optional
                         result["word_breakdown"] = filtered_breakdown
                         result["full_sentence"] = " ".join(valid_words)
 
-            print(f"[GEMINI] Successfully received epigraphic refinement from {model_name}: {result.get('full_sentence')}")
+            log.info("Translation received from %s", model_name)
             return result
         except urllib.error.HTTPError as e:
             if e.code == 429:
-                print(f"[GEMINI WARN] Rate limit 429 on {model_name}. Retrying with fallback model...")
+                log.warning("Rate limit (429) on %s; trying the next model", model_name)
                 continue
             elif e.code in (400, 401, 403):
                 # Bad request / invalid or unauthorized key: other models will fail the same way
-                print(f"[GEMINI WARN] HTTP {e.code} on {model_name}: {e.reason}")
+                log.error("HTTP %s on %s: %s (check the key)", e.code, model_name, e.reason)
                 break
             else:
-                print(f"[GEMINI WARN] HTTP {e.code} on {model_name}: {e.reason}. Trying next model...")
+                log.warning("HTTP %s on %s: %s; trying the next model", e.code, model_name, e.reason)
                 continue
         except Exception as e:
-            print(f"[GEMINI WARN] {model_name} call error: {e}. Trying next model...")
+            log.warning("%s call failed (%s); trying the next model", model_name, type(e).__name__)
             continue
 
-    print("[GEMINI WARN] Gemini API unavailable or rate-limited. Falling back to local NLP engine.")
+    log.warning("Gemini unavailable or rate-limited; the visitor gets the letters only")
     return None

@@ -1,0 +1,105 @@
+/* The temple site's account panel (account/AccountDialog.jsx), in the
+   workspace's stone. The .wsp wrapper only lends it the colours: the layer
+   itself is fixed to the window. */
+
+.wsp.acct-root { position: static; max-width: none; margin: 0; padding: 0; width: auto; height: 0; }
+.acct-layer { z-index: 80; padding-top: 1.25rem; }
+html.acct-open { overflow: hidden; }
+
+.acct-dialog { width: min(52rem, 100%); padding: 1.5rem 1.5rem 1.15rem; }
+.acct-head { margin-bottom: 1.1rem; }
+.acct-head h2 { font-size: clamp(1.45rem, 2.2vw, 1.8rem); }
+
+.acct-body { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+
+/* the tasks, down the side */
+.acct-nav { display: grid; gap: 0.75rem; }
+.acct-who { display: grid; gap: 0.1rem; padding: 0.75rem 0.85rem; border-radius: 12px; background: var(--w-raised-2); border: 1px solid var(--w-line); }
+.acct-who strong { font-size: 0.9375rem; color: var(--w-ink); overflow-wrap: anywhere; }
+.acct-who span { font-size: 0.8125rem; color: var(--w-ink-3); }
+.acct-nav ul { list-style: none; display: grid; gap: 0.2rem; margin: 0; padding: 0; }
+.acct-nav button {
+  position: relative; display: flex; align-items: center; width: 100%; min-height: 2.6rem; padding: 0.5rem 0.85rem 0.5rem 1rem;
+  border: 0; border-radius: 10px; background: transparent; color: var(--w-ink-2); font: inherit; font-size: 0.9063rem; font-weight: 600;
+  text-align: left; cursor: pointer; transition: background 0.15s ease, color 0.15s ease;
+}
+.acct-nav button::before {
+  content: ''; position: absolute; left: 0.3rem; top: 0.6rem; bottom: 0.6rem; width: 3px; border-radius: 3px; background: transparent;
+}
+.acct-nav button:hover { background: var(--w-raised-2); color: var(--w-ink); }
+.acct-nav button[aria-current="true"] { background: var(--w-raised-hi); color: var(--w-ink); box-shadow: inset 0 0 0 1px var(--w-line); }
+.acct-nav button[aria-current="true"]::before { background: var(--w-accent); }
+.acct-nav button.is-danger { color: var(--w-danger); }
+.acct-nav button.is-danger[aria-current="true"]::before { background: var(--w-danger); }
+
+/* the chosen task */
+.acct-panel {
+  min-height: 19rem; padding: 1.15rem 1.25rem 1.25rem; border-radius: 14px;
+  background: var(--w-raised-hi); border: 1px solid var(--w-line); box-shadow: inset 0 1px 0 rgba(255, 250, 240, 0.8);
+}
+.acct-panel h3, .acct-sub { margin: 0 0 0.85rem; font-size: 1.0625rem; font-weight: 600; color: var(--w-ink); }
+.acct-sub { margin-top: 0.25rem; }
+.acct-rule { margin: 1.25rem 0 1rem; border: 0; border-top: 1px solid var(--w-line); }
+
+.acct-form { display: grid; gap: 0.9rem; }
+.acct-lede { font-size: 0.9063rem; line-height: 1.6; color: var(--w-ink-2); }
+.acct-lede strong { color: var(--w-ink); }
+.acct-field { display: grid; gap: 0.35rem; max-width: 26rem; }
+.acct-field label { font-size: 0.8125rem; font-weight: 600; color: var(--w-ink); }
+.acct-field input {
+  width: 100%; min-height: 2.75rem; padding: 0 0.85rem; border-radius: 10px; border: 1px solid var(--w-line-2);
+  background: #fbf4e7; color: var(--w-ink); font: inherit; font-size: 0.9375rem;
+}
+.acct-field input:focus { outline: none; border-color: var(--w-accent); box-shadow: 0 0 0 3px rgba(150, 100, 35, 0.2); }
+.acct-field input[aria-invalid="true"] { border-color: var(--w-danger); }
+.acct-code { max-width: 12rem; font-variant-numeric: tabular-nums; letter-spacing: 0.12em; }
+.acct-hint { font-size: 0.8125rem; line-height: 1.5; color: var(--w-ink-3); }
+.acct-pw { position: relative; }
+.acct-pw input { padding-right: 4.75rem; }
+.acct-pw-show {
+  position: absolute; right: 0.3rem; top: 50%; transform: translateY(-50%); min-height: 2.1rem; padding: 0 0.7rem;
+  border: 0; border-radius: 8px; background: transparent; color: var(--w-accent); font: inherit; font-size: 0.8125rem; font-weight: 700; cursor: pointer;
+}
+.acct-pw-show:hover { background: var(--w-accent-soft); }
+.acct-error { padding: 0.6rem 0.8rem; border-radius: 8px; background: #f6dfd3; border: 1px solid rgba(143, 42, 28, 0.25); color: #6e1f13; font-size: 0.875rem; line-height: 1.5; }
+.acct-ok { font-size: 0.875rem; font-weight: 600; color: var(--w-ok); }
+.acct-ok:empty { display: block; height: 0; margin-top: -0.9rem; }
+.acct-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; margin-top: 0.15rem; }
+
+.acct-btn-danger { background: var(--w-danger); border-color: var(--w-danger); color: #fff8ec; }
+.acct-btn-danger:hover:not(:disabled) { background: var(--w-danger-2); border-color: var(--w-danger-2); }
+.acct-btn-danger-quiet { color: var(--w-danger); border-color: rgba(159, 42, 31, 0.4); }
+.acct-btn-danger-quiet:hover:not(:disabled) { background: var(--w-danger-soft); border-color: var(--w-danger); }
+.acct-danger-box { padding: 1rem; border-radius: 12px; background: var(--w-danger-soft); border: 1px solid rgba(159, 42, 31, 0.25); }
+
+/* two-step sign-in */
+.acct-steps { display: grid; gap: 0.35rem; margin: 0; padding-left: 1.2rem; font-size: 0.9063rem; line-height: 1.55; color: var(--w-ink-2); }
+.acct-qr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; }
+.acct-qr { flex: none; width: 180px; height: 180px; padding: 6px; border-radius: 12px; background: #fff; border: 1px solid var(--w-line); }
+.acct-secret code { display: inline-block; margin: 0.25rem 0 0.5rem; padding: 0.35rem 0.6rem; border-radius: 8px; background: var(--w-raised-2); font-size: 0.9375rem; letter-spacing: 0.06em; overflow-wrap: anywhere; }
+.acct-codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem 1.5rem; margin: 0; padding: 0.85rem 1rem 0.85rem 2.2rem; border-radius: 12px; background: #fbf4e7; border: 1px dashed var(--w-line-2); }
+.acct-codes code { font-size: 0.9688rem; letter-spacing: 0.04em; color: var(--w-ink); }
+
+.acct-link { color: var(--w-accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.acct-link:hover { text-decoration-thickness: 2px; }
+.acct-legal { margin-top: 1rem; font-size: 0.8125rem; color: var(--w-ink-3); text-align: right; }
+
+@media (max-width: 720px) {
+  .acct-dialog { padding: 1.15rem 1rem 1rem; }
+  .acct-body { grid-template-columns: 1fr; gap: 0.85rem; }
+  .acct-who { display: none; }
+  .acct-nav ul { display: flex; gap: 0.35rem; overflow-x: auto; padding-bottom: 0.15rem; scrollbar-width: thin; }
+  .acct-nav li { flex: none; }
+  .acct-nav button { min-height: 2.5rem; padding: 0.4rem 0.85rem; white-space: nowrap; border: 1px solid var(--w-line); }
+  .acct-nav button::before { display: none; }
+  .acct-panel { min-height: 0; padding: 1rem; }
+  .acct-field { max-width: none; }
+  .acct-actions { flex-direction: column-reverse; }
+  .acct-actions .wsp-btn { width: 100%; }
+  .acct-codes { grid-template-columns: 1fr; }
+  .acct-legal { text-align: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acct-layer, .acct-dialog { animation: none; }
+}

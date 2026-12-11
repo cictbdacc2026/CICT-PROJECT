@@ -1,3 +1,6 @@
+> **Older guide.** The current one, for a production launch on free plans, is
+> [production.md](production.md).
+
 # 📜 100% FREE Deployment Manual — Native Python Setup (Zero-RAM Crash)
 
 ---

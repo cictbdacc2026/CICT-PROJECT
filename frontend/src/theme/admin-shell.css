@@ -47,19 +47,20 @@ html.is-admin body { background: #d7b38b; }
 .site-header--admin .account-name { color: #45372a; opacity: 1; }
 .site-header--admin .account-out:hover { background: rgba(60, 40, 18, 0.07); }
 .site-header--admin :focus-visible { outline-color: #774812; }
-/* the bar never overflows, in either language: the signed-in name goes first
-   (the Access page marks "You"), then the long name gives way to the short */
-@media (max-width: 1440px) {
-  .site-header--admin .account-name { display: none; }
-}
+/* the bar never overflows, in either language: with six pages beside it the
+   Institute's full name never fits (the bar is at most 1360px), so the bar
+   always carries the emblem and the short name (the full name stays the link's
+   label), and the signed-in name gives way too (the Access page marks "You") */
+.site-header--admin .account-name { display: none; }
+.site-header--admin .brand-full, .site-header--admin .brand-ta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+.site-header--admin .brand-short { display: inline; }
+.site-header--admin .brand-en { font-size: 1rem; letter-spacing: 0.14em; }
 @media (max-width: 1320px) {
-  .site-header--admin .brand-full, .site-header--admin .brand-ta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
-  .site-header--admin .brand-short { display: inline; }
-  .site-header--admin .brand-en { font-size: 1rem; letter-spacing: 0.14em; }
   .site-header--admin .site-nav button { padding-left: 0.55rem; padding-right: 0.55rem; }
 }
-/* tablets and phones: the name, the language and Sign out on one line; the pages under it, scrolling sideways */
-@media (max-width: 960px) {
+/* tablets and phones (and narrow windows: the Tamil page names are long): the
+   name, the language and Sign out on one line; the pages under it, scrolling sideways */
+@media (max-width: 1180px) {
   .site-header--admin { position: relative; padding: 0.65rem 0 0; }
   .site-header--admin .site-header-inner { flex-wrap: wrap; gap: 0.35rem 0.6rem; }
   .site-header--admin .site-header-end { display: contents; }

@@ -1,0 +1,96 @@
+# The whole service on one server, at one address:
+#
+#   web  Caddy: the website, and the reading service's calls (<site>/api/...)
+#        passed on to "api". With a domain name it gets the HTTPS certificate
+#        by itself.
+#   api  the reading service (FastAPI + the reading models). Not reachable from
+#        outside: only through "web".
+#
+#   1. cp backend/.env.example backend/.env      and fill it in
+#   2. cp deploy/site.env.example .env           and fill it in (address, folder)
+#   3. docker compose up -d --build
+#   4. docker compose exec api python backend/selfcheck.py
+#
+# Full steps: docs/production.md. Accounts, readings, the correction memory and
+# the sign-in secret live in the "api-data" volume: back it up (deploy/backup.sh).
+
+services:
+  api:
+    build: .
+    image: cict-inscriptions-api
+    restart: unless-stopped
+    env_file: backend/.env
+    environment:
+      PORT: "8000"
+      APP_ENV: production
+      APP_VERSION: ${APP_VERSION:-}
+      # only "web" can reach this container, so its X-Forwarded-For is trusted
+      FORWARDED_ALLOW_IPS: "*"
+    volumes:
+      - type: volume
+        source: api-data
+        target: /app/backend/data
+      - type: volume            # the training photos the dataset tools add
+        source: dataset
+        target: /app/CLEANED DATA SET
+    expose:
+      - "8000"
+    # the reading models need about 3 GB while they work
+    mem_limit: ${API_MEMORY_LIMIT:-6g}
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: "5"
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        BASE_PATH: ${BASE_PATH:-/}
+        SITE_URL: ${SITE_URL:-}
+        APP_VERSION: ${APP_VERSION:-}
+    image: cict-inscriptions-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      # HTTP/3 (QUIC): faster pages on phone networks; browsers fall back to
+      # HTTP/2 by themselves where UDP is blocked
+      - "${HTTPS_PORT:-443}:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      BASE_PATH: ${BASE_PATH:-/}
+      # a gateway or CDN in front of this server, if any (deploy/site.env.example)
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  # Optional: Uptime Kuma (open source) watches the site and emails or messages
+  # someone when it stops answering. Start it with:
+  #   docker compose --profile monitoring up -d
+  # and open http://localhost:3001 on the server (or through an SSH tunnel).
+  monitor:
+    image: louislam/uptime-kuma:1
+    profiles: [monitoring]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - monitor-data:/app/data
+
+volumes:
+  api-data:
+  dataset:
+  caddy-data:
+  caddy-config:
+  monitor-data:

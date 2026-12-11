@@ -1,0 +1,36 @@
+# Response headers for Cloudflare Pages (and Netlify). Vercel reads vercel.json instead.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cross-Origin-Opener-Policy: same-origin
+  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
+
+/
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts/*
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=31536000
+
+/models/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+
+/textures/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+
+/hdri/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+
+/images/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+
+/icons/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000

@@ -49,3 +49,6 @@ debug/
 .idea/
 .DS_Store
 Thumbs.db
+
+# ── Database backups (scripts/backup_db.py) ─────────────────────────────
+backups/

@@ -61,6 +61,7 @@ export function useInscriptionReading() {
     setStage('translating')
     setStep(2)
     let data = null
+    let failReason = null // 'limit': today's translations are used up (no point trying again today)
     try {
       const res = await fetch(`${BACKEND_URL}/refine-ai`, {
         method: 'POST',
@@ -68,11 +69,12 @@ export function useInscriptionReading() {
         body: JSON.stringify({ raw_characters: raw, alternative_sentences: alternatives, line_groups: lineTexts }),
       })
       if (res.ok) data = await res.json()
+      else if (res.status === 429) failReason = 'limit'
     } catch { /* handled below */ }
     if (id !== runId.current) return
     const rawText = raw.join(' ')
     if (!data) {
-      setResult({ raw: rawText, lines: lineTexts, alternatives, ...meta, failed: true })
+      setResult({ raw: rawText, lines: lineTexts, alternatives, ...meta, failed: true, failReason })
       setStage('done')
       saveReading({ filename: meta.name, reading: rawText })
       return
@@ -136,6 +138,18 @@ export function useInscriptionReading() {
       const status = err?.response?.status
       setError(status === 401
         ? t('Your session has ended. Sign in again to continue.', 'நீங்கள் வெளியேற்றப்பட்டீர்கள். தொடர மீண்டும் உள்நுழையுங்கள்.')
+        : status === 429
+          ? t('You have read the most inscriptions allowed for one day. You can read more tomorrow; your readings so far are kept in your account.',
+            'ஒரு நாளில் படிக்கக்கூடிய அதிகபட்ச கல்வெட்டுகளைப் படித்துவிட்டீர்கள். நாளை மீண்டும் படிக்கலாம்; இதுவரை படித்தவை உங்கள் கணக்கில் உள்ளன.')
+        : status === 413
+          ? t('This photo is too large to send. Choose a smaller one, or take the photo again at a lower resolution.',
+            'இந்தப் படம் அனுப்ப முடியாத அளவுக்குப் பெரியது. சிறிய படத்தைத் தேர்வு செய்யுங்கள், அல்லது குறைந்த தெளிவுத்திறனில் மீண்டும் எடுங்கள்.')
+        : status === 503
+          ? t('Many people are reading inscriptions right now. Please try again in a minute.',
+            'இப்போது பலர் கல்வெட்டுகளைப் படிக்கிறார்கள். ஒரு நிமிடம் கழித்து மீண்டும் முயற்சி செய்யுங்கள்.')
+        : status === 400
+          ? t('This file could not be opened as a photo. Use a JPEG, PNG or WebP picture.',
+            'இந்தக் கோப்பைப் படமாகத் திறக்க முடியவில்லை. JPEG, PNG அல்லது WebP படத்தைப் பயன்படுத்துங்கள்.')
         : status === 422
           ? t('No characters were found in what you chose. Try choosing more of the inscription.', 'நீங்கள் தேர்வு செய்த பகுதியில் எழுத்துகள் கிடைக்கவில்லை. கல்வெட்டின் இன்னும் கொஞ்சம் பகுதியைத் தேர்வு செய்யுங்கள்.')
           : !err?.response

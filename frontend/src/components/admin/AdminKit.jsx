@@ -33,7 +33,7 @@ export function Stats({ items }) {
         <div key={s.label} className={`adm-stat${s.tone ? ` is-${s.tone}` : ''}`}>
           <dt>{s.label}</dt>
           <dd>{s.value}</dd>
-          {s.sub && <p>{s.sub}</p>}
+          {s.sub && <dd className="adm-stat-sub">{s.sub}</dd>}
         </div>
       ))}
     </dl>

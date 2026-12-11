@@ -1,0 +1,48 @@
+# The reading service as a system service, on a Linux server without Docker
+# (docs/production.md, "Without Docker"). It starts with the server and is
+# restarted if it ever stops.
+#
+#   sudo cp deploy/cict-inscriptions.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now cict-inscriptions
+#   sudo systemctl status cict-inscriptions        journalctl -u cict-inscriptions -f
+#
+# Assumes the code in /opt/cict-inscriptions (with its venv) and an ordinary
+# user "cict" that owns it:  sudo useradd --system --home /opt/cict-inscriptions cict
+
+[Unit]
+Description=Tamil Inscription Reading System (reading service)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cict
+Group=cict
+WorkingDirectory=/opt/cict-inscriptions/backend
+EnvironmentFile=/opt/cict-inscriptions/backend/.env
+Environment=APP_ENV=production
+Environment=PYTHONUNBUFFERED=1
+Environment=YOLO_AUTOINSTALL=false
+Environment=YOLO_CONFIG_DIR=/opt/cict-inscriptions/backend/data/.ultralytics
+Environment=MPLCONFIGDIR=/opt/cict-inscriptions/backend/data/.matplotlib
+Environment=CORRECTIONS_MEMORY_PATH=/opt/cict-inscriptions/backend/data/corrections_memory.json
+Environment=USER_BOXES_PATH=/opt/cict-inscriptions/backend/data/user_boxes.json
+# only nginx on this machine talks to it, so its X-Forwarded-For is trusted
+ExecStart=/opt/cict-inscriptions/venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000 \
+    --proxy-headers --forwarded-allow-ips 127.0.0.1 --timeout-keep-alive 30
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+
+# Protection: no new privileges, a private /tmp, the system read-only, other
+# users' homes hidden. /opt (the code and its data) stays writable for "cict".
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+
+[Install]
+WantedBy=multi-user.target

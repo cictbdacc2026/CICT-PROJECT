@@ -9,15 +9,19 @@
   --split: clamp(0, (var(--tj-r, 0) - 0.46) / 0.34, 1);    /* title flies apart */
 }
 /* Until the scene has drawn, the stage is a painted sky (the camera starts
-   looking up into it), so the page is whole at once; the scene fades in over it. */
+   looking up into it), so the page is whole at once; the scene fades in over it.
+   Its colours are the opening view's, measured from the drawn scene: the deep
+   blue between the clouds, lighter at the top, with soft white where the three
+   large clouds sit. (Where the scene is not drawn, it stays the page's sky.) */
 .tj-stage {
   position: sticky; top: 0; height: 100vh; height: 100svh;
   margin-bottom: -100vh; margin-bottom: -100svh;
   z-index: 0;
   background:
-    radial-gradient(120% 70% at 30% 85%, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 60%),
-    radial-gradient(90% 50% at 75% 30%, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0) 65%),
-    linear-gradient(180deg, #3a66a5 0%, #5581be 45%, #8eadd9 80%, #bccde7 100%);
+    radial-gradient(24% 30% at 14% 26%, rgba(232, 235, 244, 0.62), rgba(232, 235, 244, 0) 100%),
+    radial-gradient(20% 22% at 52% 9%, rgba(232, 235, 244, 0.6), rgba(232, 235, 244, 0) 100%),
+    radial-gradient(26% 36% at 83% 30%, rgba(232, 235, 244, 0.55), rgba(232, 235, 244, 0) 100%),
+    linear-gradient(180deg, #3e5388 0%, #485b8e 25%, #34457d 48%, #273b79 68%, #2a3f80 100%);
 }
 .tj-stage canvas { display: block; opacity: 0; transition: opacity 0.9s ease; }
 .tj-stage.is-ready canvas { opacity: 1; }
@@ -305,6 +309,20 @@ html.tj-locked, html.tj-locked body { overflow: hidden; overscroll-behavior: non
 /* the server is waking: the note says so, in the lamp's gold */
 .sky-note.is-waking { color: #f3d48d; }
 .sky-gate :focus-visible { outline: 2px solid #f3d48d; outline-offset: 2px; }
+/* a quiet way elsewhere: forgot password, back to sign in */
+.sky-link {
+  padding: 0.2rem 0.1rem; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 0.8125rem; font-weight: 600; color: #f3d48d;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+}
+.sky-link:hover { color: #fff0c8; text-decoration-thickness: 2px; }
+.sky-forgot { justify-self: end; margin-top: 0.1rem; }
+.sky-consent { margin: -0.2rem 0 0; text-align: center; font-size: 0.75rem; line-height: 1.5; color: rgba(255, 240, 214, 0.8); }
+.sky-consent a { color: #f3d48d; text-underline-offset: 2px; }
+.sky-sent {
+  margin: 0; padding: 0.7rem 0.85rem; border-radius: 10px; font-size: 0.875rem; line-height: 1.5; color: #fffaf0;
+  background: rgba(44, 94, 58, 0.45); border: 1px solid rgba(170, 230, 180, 0.4);
+}
 /* phones: the pane starts below the header; the Tamil kicker gives way */
 @media (max-width: 600px) {
   .tj-sticky--hero.has-gate .tj-kicker { display: none; }

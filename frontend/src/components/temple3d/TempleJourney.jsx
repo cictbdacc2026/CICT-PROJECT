@@ -1,4 +1,5 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { reportError } from '../../shell/reportError'
 import Lenis from 'lenis'
 import { useLang } from '../../i18n'
 import { SITE } from '../../site'
@@ -20,7 +21,11 @@ const Stage3D = lazy(() => import('./Stage3D'))
 class SceneBoundary extends Component {
   state = { failed: false }
   static getDerivedStateFromError() { return { failed: true } }
-  componentDidCatch(error) { console.warn('The 3D scene is unavailable:', error); this.props.onFail?.() }
+  componentDidCatch(error) {
+    console.warn('The 3D scene is unavailable:', error)
+    reportError('webgl', error)
+    this.props.onFail?.()
+  }
   render() { return this.state.failed ? null : this.props.children }
 }
 

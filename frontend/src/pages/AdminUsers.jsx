@@ -20,6 +20,7 @@ const I = {
   restore: 'M4 10a6 6 0 1 0 1.8-4.3M4 3.5v3.2h3.2',
   key: 'M12.5 3.5a4 4 0 1 1-3.6 5.8L3.5 14.7v2h2.2v-1.6h1.6v-1.6h1.6l1.4-1.4a4 4 0 0 1 2.2-8.6zM13.5 6.5h.01',
   trash: 'M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6',
+  phone: 'M7 2.5h6a1.2 1.2 0 0 1 1.2 1.2v12.6A1.2 1.2 0 0 1 13 17.5H7a1.2 1.2 0 0 1-1.2-1.2V3.7A1.2 1.2 0 0 1 7 2.5zM9 15h2M4 4l12 12',
 }
 const lock = <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="4.5" y="9" width="11" height="8" rx="1.5" /><path d="M7 9V6.5a3 3 0 0 1 6 0V9" /></svg>
 const shield = <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 2.5l6 2.2v4.6c0 3.9-2.6 6.7-6 8.2-3.4-1.5-6-4.3-6-8.2V4.7z" /><path d="M7.3 10l1.9 1.9 3.6-3.8" /></svg>
@@ -227,6 +228,15 @@ export default function AdminUsers() {
           <p>{t('This cannot be undone. To stop them signing in for now, block the account instead.', 'இதைத் திரும்பப் பெற முடியாது. தற்காலிகமாகத் தடுக்க, நீக்குவதற்குப் பதிலாக உள்நுழைவைத் தடுங்கள்.')}</p>
         </ConfirmDialog>
       )
+      case 'twostep': return (
+        <ConfirmDialog danger title={t('Turn off two-step sign-in?', 'இரண்டு-படி உள்நுழைவை நிறுத்தவா?')} status={u.email}
+          confirmLabel={t('Turn off', 'நிறுத்து')} onClose={() => setAsk(null)}
+          onConfirm={() => change(u, { reset_two_factor: true }, t(`${u.name} signs in with the password alone now.`, `${u.name} இனி கடவுச்சொல் மட்டும் கொண்டு உள்நுழைவார்.`))}>
+          <p>{t('Do this only when the person has lost the phone with their authenticator app and their recovery codes, and you are sure it is them asking.',
+            'அங்கீகாரச் செயலியுள்ள கைபேசியையும் மீட்புக் குறியீடுகளையும் அவர் இழந்திருந்து, கேட்பது அவரே என்று உறுதியாகத் தெரிந்தால் மட்டுமே இதைச் செய்யுங்கள்.')}</p>
+          <p>{t('They can turn it on again from their account.', 'அவர் தம் கணக்கிலிருந்து இதை மீண்டும் இயக்கலாம்.')}</p>
+        </ConfirmDialog>
+      )
       case 'password': return (
         <SetPassword user={u} onClose={() => setAsk(null)}
           onDone={pw => setAsk({ kind: 'handover', user: u, password: pw, created: false })} />
@@ -316,6 +326,7 @@ export default function AdminUsers() {
                             {u.id === me?.id && <span className="adm-badge adm-badge--you">{t('You', 'நீங்கள்')}</span>}
                             {u.owner && <span className="adm-badge adm-badge--owner">{t('Owner', 'உரிமையாளர்')}</span>}
                             {u.disabled && <span className="adm-badge adm-badge--blocked">{t('Blocked', 'தடுக்கப்பட்டது')}</span>}
+                            {u.two_factor && <span className="adm-badge adm-badge--good" title={t('Signs in with a code from an app as well', 'செயலியின் குறியீட்டுடனும் உள்நுழைகிறார்')}>{t('Two-step', 'இரு-படி')}</span>}
                           </div>
                           <span className="acc-who-mail">{u.email}</span>
                         </div>
@@ -344,6 +355,10 @@ export default function AdminUsers() {
                           {u.disabled
                             ? <button type="button" className="wsp-btn" onClick={() => change(u, { disabled: false }, t(`${u.name} can sign in again.`, `${u.name} மீண்டும் உள்நுழையலாம்.`)).catch(e => notify(e.message, false))}><Icon d={I.restore} />{t('Restore sign-in', 'உள்நுழைவை மீட்டமை')}</button>
                             : <button type="button" className="wsp-btn" onClick={() => setAsk({ kind: 'block', user: u })} disabled={u.role === 'admin' && activeAdmins <= 1}><Icon d={I.block} />{t('Block', 'தடு')}</button>}
+                          {u.two_factor && (
+                            <button type="button" className="wsp-btn wsp-btn--ghost acc-icon" onClick={() => setAsk({ kind: 'twostep', user: u })}
+                              aria-label={t(`Turn off two-step sign-in for ${u.name}`, `${u.name} — இரண்டு-படி உள்நுழைவை நிறுத்து`)} title={t('Turn off two-step sign-in', 'இரண்டு-படி உள்நுழைவை நிறுத்து')}><Icon d={I.phone} /></button>
+                          )}
                           <button type="button" className="wsp-btn wsp-btn--ghost acc-icon" onClick={() => setAsk({ kind: 'password', user: u })} aria-label={t(`Set a new password for ${u.name}`, `${u.name} — புதிய கடவுச்சொல்`)} title={t('Set a new password', 'புதிய கடவுச்சொல்')}><Icon d={I.key} /></button>
                           <button type="button" className="wsp-btn wsp-btn--danger acc-icon" onClick={() => setAsk({ kind: 'delete', user: u })} disabled={u.role === 'admin' && !u.disabled && activeAdmins <= 1}
                             aria-label={t(`Delete ${u.name}’s account`, `${u.name} கணக்கை நீக்கு`)} title={t('Delete account', 'கணக்கை நீக்கு')}><Icon d={I.trash} /></button>

@@ -100,25 +100,72 @@ On Windows, `setup.bat` does the one-time setup, and `run_backend.bat` and
 ## API
 
 All reading endpoints need a signed-in user; the `/api/*` maintenance
-endpoints need an administrator.
+endpoints need an administrator. With `APP_ENV=production` the interactive
+docs (`/docs`) are off.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `GET` | `/health` | Health check |
-| `POST` | `/auth/register`, `/auth/login` | Create an account, sign in |
+| `GET` | `/health` | Health check (models, database, translation) |
+| `GET` | `/auth/config` | What sign-in offers (password reset by email or not) |
+| `POST` | `/auth/register`, `/auth/login`, `/auth/login/2fa` | Create an account, sign in, the authenticator code |
+| `POST` | `/auth/forgot`, `/auth/reset/check`, `/auth/reset` | Forgotten password, by an emailed link |
 | `GET` | `/auth/me` | The signed-in user |
-| `GET` / `POST` | `/auth/readings` | The user's saved readings |
+| `POST` | `/auth/password`, `/auth/logout-all`, `/auth/me/delete` | Change password, sign out everywhere, delete the account |
+| `POST` | `/auth/2fa/setup`, `/auth/2fa/enable`, `/auth/2fa/disable` | Two-step sign-in, for any account |
+| `GET` / `POST` / `DELETE` | `/auth/readings…` | The user's saved readings; `/auth/readings/export` downloads everything kept |
 | `POST` | `/detect-lines` | Find the lines on a photo |
 | `POST` | `/translate` | Read the chosen lines, area or whole photo |
 | `POST` | `/refine-ai` | The Gemini reading and translation |
+| `POST` / `GET` / `PATCH` | `/reports…` | Readers report a wrong reading; administrators resolve them |
 | `GET` / `POST` / `PATCH` / `DELETE` | `/auth/users…` | User management (administrators) |
+| `GET` | `/admin/system`, `/admin/activity` | The System page: server state, use, account activity (administrators) |
+| `POST` | `/client-errors` | Errors in visitors' browsers, sent by the site (no sign-in; a few per visitor) |
+| `GET` / `DELETE` | `/admin/client-errors` | Those errors, for administrators |
 | various | `/api/…` | Correction memory and dataset tools (administrators) |
+
+Each account has daily limits on readings, translations and reports
+(`backend/.env.example`); administrators have none.
+
+## Tests
+
+```bash
+pip install -r backend/requirements-test.txt   # no models needed
+python -m pytest backend/tests
+
+cd frontend
+npm run build
+npm run test:e2e        # browser tests of the built site; every server answer is a stand-in
+```
+
+Both run on GitHub for every push and pull request (`.github/workflows/ci.yml`).
+
+On a server, `python backend/selfcheck.py` checks the model files, the settings,
+the database and does a test reading; `--url https://<site>/` checks the live
+site from outside.
+
+For a real-device check of the 3D scene, `?quality=low|medium|high` in the
+address picks a quality by hand; the System page lists any "3D scene" errors
+that visitors' browsers report.
 
 ## Deployment
 
-The frontend is built by Vercel from `frontend/` (`vercel.json`); the backend
-runs from the `Dockerfile` (Render or Hugging Face Spaces). Step-by-step
-guides are in `docs/`.
+**`docs/production.md`** is the guide to installing the site on the Institute's
+own server or on any cloud server (Intel/AMD or Arm), at its own subdomain or
+in a folder of the main site:
+
+- with Docker: `docker-compose.yml`, the website served by Caddy, which also gets
+  the HTTPS certificate and passes `/api/` to the reading service;
+- or without it: `deploy/nginx-site.conf` and `deploy/cict-inscriptions.service`.
+
+It also covers the cloud provider's side (ports, DNS, a free Oracle server for
+a trial), the settings, email, translations, monitoring (the System page,
+Uptime Kuma), nightly backups and restore (`deploy/backup.sh`,
+`deploy/restore.sh`), updating, a security checklist, troubleshooting, and a
+checklist before launch. Everything is free and open source.
+
+(`vercel.json` and the `Dockerfile` also suit hosted platforms such as Vercel,
+Render, Hugging Face Spaces or Cloud Run; the older guides in `docs/` describe
+those.)
 
 ## Credits
 
