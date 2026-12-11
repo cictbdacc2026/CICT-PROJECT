@@ -474,7 +474,8 @@ What must be kept is in the `api-data` volume (Docker) or `backend/data`:
 `deploy/backup.sh` takes a checked copy while the site runs, keeps 14 of them in
 `./backups`, and the System page shows when the last one was taken.
 
-`deploy/setup.sh` offers to run it every night at 02:30 India time. By hand:
+`deploy/setup.sh` offers to run it every night at 02:30 India time, or, for a
+server switched on only for demos, each time it starts. By hand:
 
 ```sh
 crontab -e

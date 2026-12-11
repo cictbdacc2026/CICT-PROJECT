@@ -159,10 +159,14 @@ for v in "$SMTP_HOST" "$SMTP_PORT" "$SMTP_USER" "$SMTP_PASSWORD" "$SMTP_FROM"; d
 done
 
 # ── 5. Backups ─────────────────────────────────────────────────────────────
-title "5. Nightly backup"
-note "A checked copy of the accounts, saved readings and corrections every night"
-note "at 02:30 India time, kept for 14 days in $PWD/backups (deploy/backup.sh)."
-ask BACKUP "Turn it on? y or n" "y"
+title "5. Backups"
+note "A checked copy of the accounts, saved readings and corrections, into"
+note "$PWD/backups (deploy/backup.sh; the newest 14 are kept). When?"
+note "1  Every night at 02:30 India time: for a server that is always on."
+note "2  Each time the server is switched on: for a server that is switched on"
+note "   only for demos (a nightly backup would never run on it)."
+note "3  Not now."
+ask BACKUP "Choose 1, 2 or 3" "1"
 
 # ── Write the files ────────────────────────────────────────────────────────
 # Keep the sign-in secret of an earlier run: a new one would sign everyone out
@@ -239,20 +243,29 @@ if [ -n "$DUCK_TOKEN" ]; then
 	fi
 fi
 
-# The nightly backup: 02:30 in India (21:00 on a server that keeps UTC)
+# The backup: nightly at 02:30 in India (21:00 on a server that keeps UTC), or
+# 3 minutes after each start, once the site is running again
+when=; what=
 case $BACKUP in
-[nN]*) ;;
-*)
+1)
+	if [ "$(date +%z)" = "+0000" ]; then when="0 21 * * *"; else when="30 2 * * *"; fi
+	what="every night: a backup" ;;
+2)
+	when="@reboot sleep 180 &&"
+	what="each time the server starts: a backup" ;;
+esac
+if [ -n "$when" ]; then
 	mkdir -p backups
-	if [ "$(date +%z)" = "+0000" ]; then at="0 21"; else at="30 2"; fi
-	if cron_add "deploy/backup.sh" "$at * * * cd '$PWD' && sh deploy/backup.sh >> backups/backup.log 2>&1"; then
+	if cron_add "deploy/backup.sh" "$when cd '$PWD' && sh deploy/backup.sh >> backups/backup.log 2>&1"; then
 		scheduled="$scheduled
-   - every night: a backup into $PWD/backups (its log: backups/backup.log)"
+   - $what into $PWD/backups (its log: backups/backup.log)"
 	else
 		note "cron is missing: see docs/production.md, section 10, to schedule the backup."
 	fi
-	;;
-esac
+elif command -v crontab >/dev/null && crontab -l 2>/dev/null | grep -qF "deploy/backup.sh"; then
+	crontab -l 2>/dev/null | grep -vF "deploy/backup.sh" | crontab -
+	note "The scheduled backup is off."
+fi
 
 title "Saved: backend/.env and .env (readable by you only)."
 if [ -n "$scheduled" ]; then note "Scheduled (crontab -l shows them):$scheduled"; fi
