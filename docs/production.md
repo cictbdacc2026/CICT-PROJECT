@@ -128,8 +128,11 @@ when it has arrived (minutes to a few hours).
 
 For a trial before the Institute's name is ready, a free name from
 DuckDNS (https://www.duckdns.org) works the same way: sign in, add a name such
-as `cict-inscriptions-trial`, enter the server's address, and use
-`cict-inscriptions-trial.duckdns.org` as the site's address in section 4.3.
+as `cict-inscriptions-trial`, and use `cict-inscriptions-trial.duckdns.org` as
+the site's address in section 4.3. `deploy/setup.sh` then asks for the DuckDNS
+token (at the top of the DuckDNS page) and points the name at the server by
+itself, then keeps it pointing there every 5 minutes; without it, type the
+server's public IP at DuckDNS.
 To move to the Institute's name later, change `SITE_ADDRESS` and `SITE_URL` in
 `.env`, and `ALLOWED_ORIGINS` and `APP_URL` in `backend/.env`. Then run
 `docker compose up -d --build`.
@@ -471,12 +474,12 @@ What must be kept is in the `api-data` volume (Docker) or `backend/data`:
 `deploy/backup.sh` takes a checked copy while the site runs, keeps 14 of them in
 `./backups`, and the System page shows when the last one was taken.
 
-Every night at 02:30:
+`deploy/setup.sh` offers to run it every night at 02:30 India time. By hand:
 
 ```sh
 crontab -e
-# add:
-30 2 * * * cd /opt/cict-inscriptions && sh deploy/backup.sh >> backups/backup.log 2>&1
+# add (21:00 on a server that keeps UTC is 02:30 in India):
+0 21 * * * cd /opt/cict-inscriptions && sh deploy/backup.sh >> backups/backup.log 2>&1
 ```
 
 Without Docker, use `venv/bin/python backend/backup_db.py --to /opt/cict-inscriptions/backups`.

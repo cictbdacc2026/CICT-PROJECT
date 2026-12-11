@@ -4,8 +4,9 @@
 # container, copied out to ./backups, and (if rclone has a remote called "offsite")
 # copied off the server. Keeps two weeks.
 #
-#   crontab -e    then add:
-#   30 2 * * * cd /home/ubuntu/CICT-PROJECT && sh deploy/backup.sh >> backups/backup.log 2>&1
+# deploy/setup.sh schedules it. By hand: crontab -e, then add
+#   0 21 * * * cd /opt/cict-inscriptions && sh deploy/backup.sh >> backups/backup.log 2>&1
+# (21:00 on a server that keeps UTC is 02:30 in India)
 set -eu
 
 cd "$(dirname "$0")/.."

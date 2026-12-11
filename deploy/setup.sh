@@ -13,6 +13,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 [ -f docker-compose.yml ] || { echo "Run this in the site's folder (where docker-compose.yml is)."; exit 1; }
+DUCKDNS_URL=${DUCKDNS_URL:-https://www.duckdns.org/update}   # changed only by tests
 
 bold=$(tput bold 2>/dev/null || true); plain=$(tput sgr0 2>/dev/null || true)
 title() { printf '\n%s%s%s\n' "$bold" "$*" "$plain"; }
@@ -33,6 +34,11 @@ ask_secret() {
 }
 # A value is written between single quotes, so it may not hold one
 no_quote() { case $1 in *"'"*) echo "   It cannot contain the ' character. Try again."; return 1;; esac; }
+# cron_add MARK LINE : put LINE in this user's crontab, in place of an earlier line holding MARK
+cron_add() {
+	command -v crontab >/dev/null || return 1
+	{ crontab -l 2>/dev/null | grep -vF -- "$1" || true; echo "$2"; } | crontab -
+}
 
 title "Settings for the Tamil Inscription Reading System"
 note "Press Enter to take the value in [brackets]. Ctrl+C stops without changing anything."
@@ -49,13 +55,44 @@ while :; do
 	if printf '%s' "$SITE" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'; then break; fi
 	note "That is not a web address. Try again."
 done
-IP=$(getent ahostsv4 "$SITE" 2>/dev/null | awk 'NR==1{print $1}')
-if [ -n "$IP" ]; then
-	note "$SITE points to $IP. Check that this is the server's public IP"
-	note "(shown in the cloud console); otherwise HTTPS cannot be set up."
-else
-	note "Warning: $SITE does not point anywhere yet. Set its DNS record (or the"
-	note "DuckDNS entry) to this server's public IP before starting the site."
+
+# A DuckDNS name: this server points it at itself, now and every 5 minutes
+IP=; DUCK_TOKEN=; duck=
+case $SITE in
+*.duckdns.org)
+	duck=${SITE%.duckdns.org}; duck=${duck##*.}
+	note ""
+	note "DuckDNS: this server can point $SITE at itself, now and every"
+	note "5 minutes after, so its IP is never typed by hand. Your token is at the"
+	note "top of https://www.duckdns.org once signed in. Press Enter to skip."
+	while :; do
+		ask_secret DUCK_TOKEN "DuckDNS token (not shown)"
+		DUCK_TOKEN=$(printf '%s' "$DUCK_TOKEN" | tr -d '[:space:]')
+		[ -z "$DUCK_TOKEN" ] && break
+		if ! printf '%s' "$DUCK_TOKEN" | grep -Eq '^[0-9a-fA-F-]{36}$'; then
+			note "A DuckDNS token has 36 characters, like a1b2c3d4-e5f6-… Try again."
+			continue
+		fi
+		reply=$(curl -fsS -m 20 "$DUCKDNS_URL?domains=$duck&token=$DUCK_TOKEN&verbose=true" 2>/dev/null || true)
+		if [ "$(printf '%s\n' "$reply" | head -n 1)" = OK ]; then
+			IP=$(printf '%s\n' "$reply" | sed -n 2p)
+			note "Done: $SITE now points to $IP, this server's public IP."
+			break
+		fi
+		note "DuckDNS did not accept it. Check that the name \"$duck\" is added"
+		note "under your account at duckdns.org, and the token. Try again, or press Enter."
+	done
+	;;
+esac
+if [ -z "$IP" ]; then
+	IP=$(getent ahostsv4 "$SITE" 2>/dev/null | awk 'NR==1{print $1}')
+	if [ -n "$IP" ]; then
+		note "$SITE points to $IP. Check that this is the server's public IP"
+		note "(shown in the cloud console); otherwise HTTPS cannot be set up."
+	else
+		note "Warning: $SITE does not point anywhere yet. Set its DNS record (or the"
+		note "DuckDNS entry) to this server's public IP before starting the site."
+	fi
 fi
 
 # ── 2. The administrator ───────────────────────────────────────────────────
@@ -121,6 +158,12 @@ for v in "$SMTP_HOST" "$SMTP_PORT" "$SMTP_USER" "$SMTP_PASSWORD" "$SMTP_FROM"; d
 	no_quote "$v" || { echo "   Run the script again."; exit 1; }
 done
 
+# ── 5. Backups ─────────────────────────────────────────────────────────────
+title "5. Nightly backup"
+note "A checked copy of the accounts, saved readings and corrections every night"
+note "at 02:30 India time, kept for 14 days in $PWD/backups (deploy/backup.sh)."
+ask BACKUP "Turn it on? y or n" "y"
+
 # ── Write the files ────────────────────────────────────────────────────────
 # Keep the sign-in secret of an earlier run: a new one would sign everyone out
 JWT_SECRET=
@@ -177,7 +220,42 @@ version=$(sed -n 's/^APP_VERSION=//p' .env 2>/dev/null | head -n 1)
 } > .env
 chmod 600 backend/.env .env
 
+# DuckDNS: the token stays in the home folder, readable by this user only
+scheduled=
+if [ -n "$DUCK_TOKEN" ]; then
+	mkdir -p "$HOME/.duckdns"
+	cat > "$HOME/.duckdns/update.sh" <<-EOF
+		#!/bin/sh
+		# Keeps $SITE pointing at this server's public IP (written by deploy/setup.sh).
+		# The answer, OK or KO, is in last.txt next to this file.
+		curl -fsS -m 20 -o "$HOME/.duckdns/last.txt" "$DUCKDNS_URL?domains=$duck&token=$DUCK_TOKEN&ip="
+	EOF
+	chmod 700 "$HOME/.duckdns" "$HOME/.duckdns/update.sh"
+	if cron_add ".duckdns/update.sh" "*/5 * * * * sh $HOME/.duckdns/update.sh >/dev/null 2>&1"; then
+		scheduled="$scheduled
+   - every 5 minutes: $SITE kept pointing at this server"
+	else
+		note "cron is missing: add  */5 * * * * sh $HOME/.duckdns/update.sh  with crontab -e."
+	fi
+fi
+
+# The nightly backup: 02:30 in India (21:00 on a server that keeps UTC)
+case $BACKUP in
+[nN]*) ;;
+*)
+	mkdir -p backups
+	if [ "$(date +%z)" = "+0000" ]; then at="0 21"; else at="30 2"; fi
+	if cron_add "deploy/backup.sh" "$at * * * cd '$PWD' && sh deploy/backup.sh >> backups/backup.log 2>&1"; then
+		scheduled="$scheduled
+   - every night: a backup into $PWD/backups (its log: backups/backup.log)"
+	else
+		note "cron is missing: see docs/production.md, section 10, to schedule the backup."
+	fi
+	;;
+esac
+
 title "Saved: backend/.env and .env (readable by you only)."
+if [ -n "$scheduled" ]; then note "Scheduled (crontab -l shows them):$scheduled"; fi
 if [ -f ".env.before-$stamp" ] || [ -f "backend/.env.before-$stamp" ]; then
 	note "The earlier files are kept as .env.before-$stamp."
 fi
