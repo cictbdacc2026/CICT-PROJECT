@@ -14,9 +14,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# Copy requirements and install dependencies
+# Copy requirements and install dependencies.
+# OpenSSL 3.5 opens TLS with a large post-quantum greeting, and on some cloud
+# networks (seen on Azure) the package index never answers it: pip then times
+# out with "No matching distribution found". For this one step, pip offers the
+# classic key exchanges instead. The server's own connections are not changed.
 COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN printf '%s\n' 'openssl_conf = openssl_init' '[openssl_init]' 'ssl_conf = ssl_sect' \
+        '[ssl_sect]' 'system_default = system_default_sect' \
+        '[system_default_sect]' 'Groups = X25519:P-256:X448:P-384:P-521' > /tmp/classic-tls.cnf \
+    && OPENSSL_CONF=/tmp/classic-tls.cnf pip install --no-cache-dir --default-timeout=60 --retries 8 -r requirements.txt \
+    && rm /tmp/classic-tls.cnf
 
 # Copy backend application source code and models
 COPY backend/ ./backend/
