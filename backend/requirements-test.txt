@@ -7,4 +7,4 @@ python-multipart>=0.0.6
 PyJWT>=2.8.0
 cryptography>=42
 segno>=1.6
-pytest>=8
+pytest>=9.2.0
