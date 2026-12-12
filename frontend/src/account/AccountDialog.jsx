@@ -65,8 +65,10 @@ export default function AccountDialog({ onClose }) {
 
   if (!user) return null
   const panelTitle = tabs.find(([k]) => k === tab)?.[1]
+  // data-lenis-prevent: the temple walk's smooth scrolling leaves the dialog
+  // alone, so a wheel or swipe scrolls the panel, never the walk behind it
   return createPortal(
-    <div className="wsp acct-root">
+    <div className="wsp acct-root" data-lenis-prevent>
       <div className="wsp-dialog-layer acct-layer" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
         <div ref={box} className="wsp-dialog acct-dialog" role="dialog" aria-modal="true" aria-labelledby={`${ids}-title`}>
           <header className="wsp-dialog-head acct-head">

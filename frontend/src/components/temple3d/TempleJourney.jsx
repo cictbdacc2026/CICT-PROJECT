@@ -445,7 +445,10 @@ export default function TempleJourney({ session, onSignedIn }) {
       </nav>}
 
       <section {...sectionProps(0)}>
-        <div className={`tj-sticky tj-sticky--hero${gateShown ? ' has-gate' : ''}`}>
+        {/* With the gate up, smooth scrolling is stopped and would swallow every
+            swipe; data-lenis-prevent lets a short screen (a phone held sideways)
+            scroll the sign-in pane itself to reach Enter. */}
+        <div className={`tj-sticky tj-sticky--hero${gateShown ? ' has-gate' : ''}`} data-lenis-prevent={gateShown ? '' : undefined}>
           <div className="tj-hero">
             <p className="tj-kicker" lang={lang === 'ta' ? 'en' : 'ta'}>{lang === 'ta' ? SITE.portal.en : SITE.portal.ta}</p>
             <SplitTitle key={lang} id="tj-arrival-title" text={t(SITE.portal.en, SITE.portal.ta)} />

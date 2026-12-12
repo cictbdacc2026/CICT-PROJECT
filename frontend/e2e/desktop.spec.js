@@ -6,6 +6,19 @@ import { test, expect, api, json, READER, ADMIN, GOOGLE_TOKEN, standInGoogle } f
 test.describe('a reader\'s account panel', () => {
   test.use({ user: READER })
 
+  test('a wheel over the panel never moves the walk behind it', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 420 }) // short enough for the panel to scroll
+    await page.goto('/')
+    await page.locator('.account-me').click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    const box = await dialog.boundingBox()
+    await page.mouse.move(box.x + box.width / 2, Math.min(box.y + 120, 360))
+    for (let i = 0; i < 5; i++) await page.mouse.wheel(0, 120)
+    await expect.poll(() => page.locator('.acct-layer').evaluate(e => e.scrollTop)).toBeGreaterThan(0)
+    expect(await page.evaluate(() => scrollY)).toBe(0)
+  })
+
   test('change the password, download, delete the account', async ({ page }) => {
     let deleted = false
     await page.route(api('auth/password'), r => JSON.parse(r.request().postData()).current_password === 'right-password'
@@ -221,6 +234,18 @@ test.describe('signing in', () => {
     await page.waitForTimeout(500)
     await expect(page.locator('.sky-google, .sky-or')).toHaveCount(0)
     expect(fromGoogle).toEqual([])
+  })
+
+  test('on a short screen the sign-in pane scrolls to Enter, the page stays on the sky', async ({ page }) => {
+    await page.setViewportSize({ width: 860, height: 360 }) // a phone held sideways
+    await page.goto('/')
+    await expect(page.locator('.sky-gate-form')).toBeVisible()
+    const box = await page.locator('.sky-gate-form').boundingBox()
+    await page.mouse.move(box.x + box.width / 2, 200)
+    for (let i = 0; i < 5; i++) await page.mouse.wheel(0, 120)
+    await expect.poll(() => page.locator('.tj-sticky--hero.has-gate').evaluate(e => e.scrollTop)).toBeGreaterThan(100)
+    await expect.poll(async () => { const b = await page.locator('.sky-enter').boundingBox(); return b.y + b.height }).toBeLessThanOrEqual(360)
+    expect(await page.evaluate(() => scrollY)).toBe(0)
   })
 
   test('registration links the privacy notice and the terms', async ({ page }) => {
