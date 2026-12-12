@@ -444,6 +444,7 @@ class ReadingIn(BaseModel):
     filename: Optional[str] = Field(default=None, max_length=255)
     reading: Optional[str] = Field(default=None, max_length=20000)
     modern_tamil: Optional[str] = Field(default=None, max_length=20000)
+    meaning_ta: Optional[str] = Field(default=None, max_length=20000)
     english: Optional[str] = Field(default=None, max_length=20000)
 
 
@@ -696,8 +697,9 @@ def delete_my_account(body: PasswordIn, user: Dict = Depends(current_user)):
 def save_reading(body: ReadingIn, user: Dict = Depends(current_user)):
     with _db_lock, _db() as conn:
         cur = conn.execute(
-            "INSERT INTO readings (user_id, created_at, filename, reading, modern_tamil, english) VALUES (?, ?, ?, ?, ?, ?)",
-            (user["id"], _now(), body.filename, body.reading, body.modern_tamil, body.english),
+            "INSERT INTO readings (user_id, created_at, filename, reading, modern_tamil, meaning_ta, english) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (user["id"], _now(), body.filename, body.reading, body.modern_tamil, body.meaning_ta, body.english),
         )
     return {"id": cur.lastrowid}
 
@@ -706,7 +708,7 @@ def save_reading(body: ReadingIn, user: Dict = Depends(current_user)):
 def list_readings(user: Dict = Depends(current_user)):
     with _db() as conn:
         rows = conn.execute(
-            "SELECT id, created_at, filename, reading, modern_tamil, english FROM readings "
+            "SELECT id, created_at, filename, reading, modern_tamil, meaning_ta, english FROM readings "
             "WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 50",
             (user["id"],),
         ).fetchall()
@@ -720,7 +722,7 @@ def export_my_data(user: Dict = Depends(current_user)):
         account = conn.execute("SELECT name, email, role, created_at, last_login_at FROM users WHERE id = ?",
                                (user["id"],)).fetchone()
         readings = conn.execute(
-            "SELECT id, created_at, filename, reading, modern_tamil, english FROM readings "
+            "SELECT id, created_at, filename, reading, modern_tamil, meaning_ta, english FROM readings "
             "WHERE user_id = ? ORDER BY created_at DESC, id DESC", (user["id"],)).fetchall()
         reports = conn.execute(
             "SELECT id, created_at, kind, message, filename, reading, modern_tamil, english, status "

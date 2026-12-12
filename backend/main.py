@@ -1083,6 +1083,7 @@ class RefineRequest(BaseModel):
 class RefineResponse(BaseModel):
     ai_refined_sentence: str
     modern_tamil_sentence: Optional[str] = ""
+    tamil_meaning: Optional[str] = ""  # what it says, in everyday Tamil: whole sentences only
     english_translation: Optional[str] = ""
     ai_meaning: Optional[str] = None
     english_meaning: Optional[str] = None
@@ -1115,6 +1116,7 @@ async def refine_ai_endpoint(req: RefineRequest, user: Dict = Depends(current_us
         
     refined_sentence = res["full_sentence"]
     modern_sentence = res.get("modern_tamil_sentence", refined_sentence)
+    tamil_meaning = res.get("tamil_meaning", "") or ""
     eng_trans = res.get("english_translation", "")
     meaning = res.get("meaning", "")
     eng_meaning = res.get("english_meaning", "")
@@ -1126,6 +1128,7 @@ async def refine_ai_endpoint(req: RefineRequest, user: Dict = Depends(current_us
     answer = RefineResponse(
         ai_refined_sentence=refined_sentence,
         modern_tamil_sentence=modern_sentence,
+        tamil_meaning=tamil_meaning,
         english_translation=eng_trans,
         ai_meaning=meaning,
         english_meaning=eng_meaning,

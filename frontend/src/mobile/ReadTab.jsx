@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLang } from '../i18n'
 import { useSlow } from '../useSlow'
 import { MAX_REGIONS, Picture } from '../reading/Picture'
-import { ContextNote, CopyButton, Reveal } from '../reading/ReadingParts'
+import { ContextNote, CopyButton, Reveal, hasMeaningTa, noMeaningTa } from '../reading/ReadingParts'
 import { isPhoneOrTablet } from '../siteKind'
 import { useBackStep } from './back'
 import { ActionBar, FlowBar, Icon, Sheet, Spinner } from './ui'
@@ -292,7 +292,7 @@ function Result({ result, scope, onRetry }) {
   const byLine = result.lineBreakdown?.length
     ? result.lineBreakdown.map(l => ({ tamil: l.epigraphic_text, modern: l.modern_meaning, english: l.english_translation }))
     : (result.lines || []).map(l => ({ tamil: l.text }))
-  const shareText = [tamil, modern, result.english].filter(Boolean).join('\n\n')
+  const shareText = [tamil, modern, result.meaningTa, result.english].filter(Boolean).join('\n\n')
   return (
     <article className="m-result" aria-labelledby="m-result-title">
       <p className="m-result-scope"><span className="m-tick" aria-hidden="true"><Icon name="check" /></span>{t('Read', 'படித்தது')}: <strong>{scope}</strong></p>
@@ -308,6 +308,15 @@ function Result({ result, scope, onRetry }) {
           </div>
         )}
       </section>
+
+      {hasMeaningTa(result) && (
+        <section className="m-card m-card--meaning">
+          <header className="m-card-head"><h3>{t('Meaning, in everyday Tamil', 'எளிய தமிழில் பொருள்')}</h3><CopyButton text={result.meaningTa} label={t('Copy', 'நகலெடு')} /></header>
+          {result.meaningTa
+            ? <p className="m-ta-meaning" lang="ta">{result.meaningTa}</p>
+            : <p className="m-meaning-none">{noMeaningTa(t)}</p>}
+        </section>
+      )}
 
       <section className="m-card">
         <header className="m-card-head"><h3>{t('In English', 'ஆங்கிலத்தில்')}</h3><CopyButton text={result.english} label={t('Copy', 'நகலெடு')} /></header>

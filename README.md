@@ -3,8 +3,8 @@
 A web application of the Central Institute of Classical Tamil (CICT) for reading
 Tamil stone inscriptions from a photograph. A visitor photographs an
 inscription, chooses the lines (or an area, or the whole photo) to read, and
-gets the text as carved, in modern Tamil and in English. Every reading is saved
-to the visitor's account.
+gets the text as carved, what it says in everyday Tamil (whole, certain
+sentences only) and in English. Every reading is saved to the visitor's account.
 
 ## What it is made of
 
@@ -36,8 +36,8 @@ graph TD
     B --> C["Line finding / YOLOv8 glyph detection"]
     C --> D["Glyph classifier (150 classes)"]
     D --> E["Correction memory (expert overrides)"]
-    E --> F["Gemini: word spacing, modern Tamil, English"]
-    F --> G["Reading: as carved, modern Tamil, English"]
+    E --> F["Gemini: word spacing, everyday-Tamil meaning, English"]
+    F --> G["Reading: as carved, meaning in everyday Tamil, English"]
 ```
 
 | File | Role |
@@ -48,6 +48,7 @@ graph TD
 | `backend/segmentation.py` | Glyph segmentation (YOLOv8 `models/best.pt` and contours) |
 | `backend/classifier.py` | Glyph classifier (`models/ancient_tamil_classifier.pth`) |
 | `backend/gemini_engine.py` | Contextual reading and translation with Google Gemini |
+| `backend/meaning.py` | Keeps only whole, certain sentences of the everyday-Tamil meaning |
 | `backend/nlp_engine.py` | Tamil n-gram language model (`models/tamil_*grams.json`) |
 
 ## Project structure

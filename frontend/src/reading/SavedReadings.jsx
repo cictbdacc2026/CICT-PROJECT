@@ -24,7 +24,7 @@ const LOOK = {
 
 function Entry({ r, when, onDeleted, summaryRef }) {
   const { t } = useLang()
-  const { tamil, modern, english } = readingTexts(r)
+  const { tamil, modern, meaning, english } = readingTexts(r)
   const del = useDeleteReading(r.id, onDeleted)
   return (
     <li className={del.phase === 'gone' ? 'is-leaving' : undefined}>
@@ -51,6 +51,12 @@ function Entry({ r, when, onDeleted, summaryRef }) {
             <section>
               <div className="wsp-pane-head"><h4>{t('In modern Tamil', 'இன்றைய தமிழில்')}</h4><CopyButton text={modern} label={t('Copy', 'நகலெடு')} /></div>
               <p className="wsp-ta-modern" lang="ta">{modern}</p>
+            </section>
+          )}
+          {meaning && (
+            <section>
+              <div className="wsp-pane-head"><h4>{t('Meaning, in everyday Tamil', 'எளிய தமிழில் பொருள்')}</h4><CopyButton text={meaning} label={t('Copy', 'நகலெடு')} /></div>
+              <p className="wsp-ta-meaning" lang="ta">{meaning}</p>
             </section>
           )}
           {english && (

@@ -13,6 +13,8 @@ import urllib.request
 import urllib.error
 from typing import List, Optional, Dict
 
+from meaning import complete_sentences
+
 log = logging.getLogger("epigraphy.gemini")
 
 # Attempt to load dotenv if available
@@ -97,9 +99,16 @@ def gemini_epigraphic_refine(raw_characters: List[str], top_variations: Optional
         "   - In 'english_translation' join the lines' translations in order, separated by ' … '. In 'meaning', say what kind of record the fragment appears to be (a gift, an order, a list of ornaments…) and that it is a partial view of a longer text.\n"
         "4. CLEAN TAMIL SCRIPT ONLY (NO EMOJIS OR LATIN LETTERS):\n"
         "   - 'full_sentence' and 'epigraphic_text' MUST BE 100% PURE TAMIL SCRIPT ONLY (No Latin/English letters, no parentheses, no romanization, and ZERO emojis)!\n"
-        "5. COMPREHENSIVE PER-LINE ANALYSIS SCHEMA (Return strict JSON object ONLY):\n"
+        "5. THE MEANING IN EVERYDAY TAMIL ('tamil_meaning'):\n"
+        "   - Tell a present-day Tamil reader what the inscription says, in simple everyday Tamil (எளிய, இன்று பேசும் தமிழ்): common words, modern spelling, short clear sentences. Not classical or literary Tamil, and not a word-for-word gloss.\n"
+        "   - Use ONLY what the readable text makes certain. Leave out every word or phrase that is broken, cut off at the edge of the photograph, worn away or uncertain: do not guess it, do not fill it in, and do not write about what is missing.\n"
+        "   - Every sentence must be whole: complete words, a complete thought, ending with a full stop. No '…' or '...', no dashes for breaks, no question marks, no brackets, and no guesses such as 'ஒருவேளை' or 'இருக்கலாம்'.\n"
+        "   - Tamil script only (numbers may be digits): no Latin letters, no transliteration, no emojis.\n"
+        "   - If no whole sentence can be made with certainty, return an empty string \"\" instead of a partial or guessed meaning.\n"
+        "6. COMPREHENSIVE PER-LINE ANALYSIS SCHEMA (Return strict JSON object ONLY):\n"
         "{\n"
         '  "full_sentence": "Full reconstructed Tamil text combining all lines.",\n'
+        '  "tamil_meaning": "What the inscription says, in simple everyday Tamil: whole, certain sentences only, or an empty string.",\n'
         '  "english_translation": "Full English translation of the entire inscription.",\n'
         '  "meaning": "Overall epigraphic context.",\n'
         '  "line_breakdown": [\n'
@@ -124,7 +133,7 @@ def gemini_epigraphic_refine(raw_characters: List[str], top_variations: Optional
 
     user_prompt = (
         f'{line_context_str}Raw Inscription Characters: "{raw_text}"{variations_str}\n'
-        f'Reconstruct EXACTLY {num_detected_lines} line(s) in "line_breakdown". Provide pure Tamil script without Latin letters or parentheses. Return strict JSON.'
+        f'Reconstruct EXACTLY {num_detected_lines} line(s) in "line_breakdown". Give "tamil_meaning" as whole, certain sentences in everyday Tamil, or "". Provide pure Tamil script without Latin letters or parentheses. Return strict JSON.'
     )
 
     payload = {
@@ -198,6 +207,8 @@ def gemini_epigraphic_refine(raw_characters: List[str], top_variations: Optional
                     clean_mod = re.sub(r'\([^\)]*\)', '', result["modern_tamil_sentence"])
                     clean_mod = re.sub(r'[a-zA-Z]', '', clean_mod)
                     result["modern_tamil_sentence"] = ' '.join(clean_mod.split()).strip()
+                # the everyday meaning: whole, certain sentences only (meaning.py)
+                result["tamil_meaning"] = complete_sentences(result.get("tamil_meaning", ""))
                 raw_clean = raw_text.replace(" ", "")
                 if len(raw_clean) <= 7 and result.get("word_breakdown"):
                     filtered_breakdown = []

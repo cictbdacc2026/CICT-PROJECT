@@ -337,6 +337,11 @@ html.is-simple-site body { margin: 0; background: #f6f1e7; }
 .m-ta-carved { font-family: var(--ta-serif); font-size: 1.375rem; line-height: 1.75; color: var(--ink); overflow-wrap: anywhere; }
 .m-ta-carved--sm { font-size: 1.125rem; }
 .m-ta-modern { font-family: var(--ta-sans); font-size: 1.0625rem; line-height: 1.75; color: var(--ink-2); overflow-wrap: anywhere; }
+/* what it says, in everyday Tamil */
+.m-card--meaning { background: #fbf3ec; border-color: #eed9c7; }
+.m-card--meaning .m-card-head h3 { color: var(--ink-2); }
+.m-ta-meaning { font-family: var(--ta-sans); font-size: 1.125rem; line-height: 1.8; color: var(--ink); overflow-wrap: anywhere; text-wrap: pretty; }
+.m-meaning-none { font-size: 0.9375rem; line-height: 1.6; color: var(--ink-2); }
 .m-en { font-size: 1.0625rem; line-height: 1.65; color: var(--ink); text-wrap: pretty; }
 .m-unavailable p { font-size: 0.9375rem; color: var(--ink-2); margin-bottom: 0.75rem; }
 .m-result > .m-btn { margin-top: 0.875rem; }

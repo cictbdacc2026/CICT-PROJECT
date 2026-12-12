@@ -109,6 +109,7 @@ test.describe('signed in', () => {
     })
     await page.route(api('refine-ai'), r => json(r, 200, {
       ai_refined_sentence: 'வடகரை யரசு', modern_tamil_sentence: 'வடகரையில் அரசு', english_translation: 'The king, on the northern bank.',
+      tamil_meaning: 'வடக்குக் கரையில் அரசனின் ஆட்சி இருந்தது.',
       english_meaning: 'A short line naming a place and the king.', line_breakdown: [],
     }))
     await page.route(api('reports'), r => { report = JSON.parse(r.request().postData()); return json(r, 201, { id: 5 }) })
@@ -126,6 +127,13 @@ test.describe('signed in', () => {
     await page.locator('.m-chip').nth(1).click()
     await page.locator('.m-actionbar button', { hasText: 'Start' }).click()
     await expect(page.locator('.m-result')).toBeVisible()
+    // three texts: as carved, what it says in everyday Tamil, and the English
+    const cards = page.locator('.m-result .m-card')
+    await expect(cards).toHaveCount(3)
+    await expect(cards.nth(0)).toContainText('Tamil, as read from the stone')
+    await expect(cards.nth(1)).toContainText('Meaning, in everyday Tamil')
+    await expect(cards.nth(1).locator('.m-ta-meaning')).toHaveText('வடக்குக் கரையில் அரசனின் ஆட்சி இருந்தது.')
+    await expect(cards.nth(2)).toContainText('The king, on the northern bank.')
 
     await page.locator('.m-report-open').click()
     const form = page.locator('.m-report-form')

@@ -11,8 +11,8 @@ const REPORT_LOOK = {
 
 // The pieces of a reading, for the workspace: the result (the steps while it
 // is read are a page of their own, in Workspace.jsx). The result is one card: what was read and what to do next at the
-// top; the Tamil (as read, and in modern Tamil) beside the English, so the
-// meaning is in view at once; then what the meaning covers, a note on the
+// top; the Tamil (as read, and what it says in everyday Tamil) beside the
+// English, so the meaning is in view at once; then what the meaning covers, a note on the
 // inscription, and each line on its own row.
 
 function graphemes(text) {
@@ -76,6 +76,18 @@ export function ContextNote({ result }) {
   )
 }
 
+// What the inscription says, in everyday Tamil: whole, certain sentences only
+// (backend/meaning.py), so this says so when none could be made. Shown once a
+// translation came back; a reading kept from before has no meaning to show.
+export function hasMeaningTa(result) {
+  return !result.failed && typeof result.meaningTa === 'string'
+}
+
+export function noMeaningTa(t) {
+  return t('No whole sentence could be made with certainty from this part, so no everyday meaning is given.',
+    'இந்தப் பகுதியிலிருந்து உறுதியான முழு வாக்கியம் எதுவும் அமையவில்லை; அதனால் எளிய தமிழ்ப் பொருள் தரப்படவில்லை.')
+}
+
 function PaneHead({ title, copy }) {
   const { t } = useLang()
   return (
@@ -119,6 +131,14 @@ export function ReadingResult({ result, scope, actions, onRetryTranslation }) {
             <div className="wsp-pane-sub">
               <PaneHead title={t('In modern Tamil', 'இன்றைய தமிழில்')} copy={modern} />
               <p className="wsp-ta-modern" lang="ta">{modern}</p>
+            </div>
+          )}
+          {hasMeaningTa(result) && (
+            <div className="wsp-meaning">
+              <PaneHead title={t('Meaning, in everyday Tamil', 'எளிய தமிழில் பொருள்')} copy={result.meaningTa} />
+              {result.meaningTa
+                ? <p className="wsp-ta-meaning" lang="ta">{result.meaningTa}</p>
+                : <p className="wsp-meaning-none">{noMeaningTa(t)}</p>}
             </div>
           )}
         </section>

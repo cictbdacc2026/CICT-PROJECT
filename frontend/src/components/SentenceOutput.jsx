@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useLang } from '../i18n'
+import { noMeaningTa } from '../reading/ReadingParts'
 
 function CopyButton({ text }) {
   const { t } = useLang()
@@ -36,6 +37,7 @@ export default function SentenceOutput({
   aiRefinedSentence,
   modernTamilSentence,
   englishTranslation,
+  tamilMeaning = null, // what it says, in everyday Tamil ('' when no whole sentence was certain)
   aiMeaning,
   englishMeaning,
   aiWordBreakdown = [],
@@ -102,6 +104,15 @@ export default function SentenceOutput({
               <div className="divided">
                 <Field label={t('Modern Tamil', 'இன்றைய தமிழ்')} copy={modernTamilSentence || translated}>
                   <p className="tamil" style={{ fontSize: '1.125rem' }}>{modernTamilSentence || translated}</p>
+                </Field>
+              </div>
+            )}
+            {typeof tamilMeaning === 'string' && showTamil && (
+              <div className="divided">
+                <Field label={t('Meaning, in everyday Tamil', 'எளிய தமிழில் பொருள்')} copy={tamilMeaning}>
+                  {tamilMeaning
+                    ? <p className="tamil" style={{ fontSize: '1.0625rem' }}>{tamilMeaning}</p>
+                    : <p className="muted small">{noMeaningTa(t)}</p>}
                 </Field>
               </div>
             )}

@@ -83,6 +83,7 @@ export default function App() {
   const [aiRefinedState, setAiRefinedState]                         = useState(null)
   const [aiModernTamilSentenceState, setAiModernTamilSentenceState] = useState(null)
   const [aiEnglishTranslationState, setAiEnglishTranslationState]   = useState(null)
+  const [aiTamilMeaningState, setAiTamilMeaningState]               = useState(null)
   const [aiMeaningState, setAiMeaningState]                         = useState(null)
   const [aiEnglishMeaningState, setAiEnglishMeaningState]           = useState(null)
   const [aiWordBreakdownState, setAiWordBreakdownState]             = useState([])
@@ -356,6 +357,7 @@ export default function App() {
       setAiRefinedState(data.ai_refined_sentence)
       setAiModernTamilSentenceState(data.modern_tamil_sentence || data.ai_refined_sentence)
       setAiEnglishTranslationState(data.english_translation || '')
+      setAiTamilMeaningState(typeof data.tamil_meaning === 'string' ? data.tamil_meaning.trim() : '')
       setAiMeaningState(data.ai_meaning)
       setAiEnglishMeaningState(data.english_meaning || '')
       setAiWordBreakdownState(data.ai_word_breakdown || [])
@@ -853,6 +855,7 @@ function generateAlternativeSentences(wordList = [], corrMap = {}) {
             aiRefinedSentence={aiRefinedState || apiResponse?.ai_refined_sentence}
             modernTamilSentence={aiModernTamilSentenceState || apiResponse?.modern_tamil_sentence}
             englishTranslation={aiEnglishTranslationState || apiResponse?.english_translation}
+            tamilMeaning={aiTamilMeaningState}
             aiMeaning={aiMeaningState || apiResponse?.ai_meaning}
             englishMeaning={aiEnglishMeaningState || apiResponse?.english_meaning}
             aiWordBreakdown={aiWordBreakdownState.length ? aiWordBreakdownState : (apiResponse?.ai_word_breakdown || [])}

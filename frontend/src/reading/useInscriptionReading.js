@@ -8,8 +8,9 @@ import { shrinkPhoto } from './shrinkPhoto'
 // workspace and finds its lines; nothing is read until the visitor has chosen
 // what to read (the whole photograph, some of its lines, or regions they draw)
 // and pressed Start. The recognition service reads it line by line, each line
-// in halves, and the lines are rendered in Tamil (as carved and modern) and
-// English. Every finished reading is saved to the visitor's account.
+// in halves, and the lines are rendered in Tamil (as carved, and what it says
+// in everyday Tamil) and English. Every finished reading is saved to the
+// visitor's account.
 
 function sortWords(list = []) {
   return [...list].sort((a, b) => {
@@ -83,13 +84,15 @@ export function useInscriptionReading() {
       raw: rawText, lines: lineTexts, alternatives, ...meta,
       carved: data.ai_refined_sentence || '',
       modern: data.modern_tamil_sentence || '',
+      // what it says, in everyday Tamil: whole sentences only, '' when none was certain
+      meaningTa: typeof data.tamil_meaning === 'string' ? data.tamil_meaning.trim() : '',
       english: data.english_translation || '',
       note: data.english_meaning || data.ai_meaning || '',
       lineBreakdown: data.line_breakdown || [],
     }
     setResult(out)
     setStage('done')
-    saveReading({ filename: meta.name, reading: out.carved || rawText, modern_tamil: out.modern, english: out.english })
+    saveReading({ filename: meta.name, reading: out.carved || rawText, modern_tamil: out.modern, meaning_ta: out.meaningTa, english: out.english })
   }
 
   /**

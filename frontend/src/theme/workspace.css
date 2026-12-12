@@ -457,6 +457,12 @@
 .wsp-ta-carved { font-family: 'Noto Serif Tamil', serif; font-weight: 500; font-size: clamp(1.125rem, 1.3vw, 1.25rem); line-height: 1.8; color: var(--w-ink); overflow-wrap: anywhere; }
 .wsp-ta-modern { font-family: 'Noto Sans Tamil', 'Noto Sans', sans-serif; font-size: 1rem; line-height: 1.8; color: var(--w-ink-2); overflow-wrap: anywhere; }
 .wsp-en { font-family: var(--font-serif); font-weight: 400; font-size: 1.0625rem; line-height: 1.75; color: var(--w-ink); }
+/* what it says, in everyday Tamil: a tinted inset under the stone's text */
+.wsp-meaning { margin-top: 1.25rem; padding: 0.9rem 1.1rem 1.05rem; border-radius: 12px; background: rgba(150, 100, 35, 0.09); box-shadow: inset 0 0 0 1px rgba(150, 100, 35, 0.16); }
+.wsp-meaning .wsp-pane-head { margin-bottom: 0.45rem; }
+.wsp-meaning .wsp-pane-head h3 { color: var(--w-ink-2); }
+.wsp-ta-meaning { font-family: 'Noto Sans Tamil', 'Noto Sans', sans-serif; font-size: 1.0625rem; line-height: 1.85; color: var(--w-ink); overflow-wrap: anywhere; text-wrap: pretty; }
+.wsp-meaning-none { font-size: 0.875rem; line-height: 1.6; color: var(--w-ink-2); }
 .wsp-unavailable p { font-size: 0.875rem; color: var(--w-ink-2); margin-bottom: 0.75rem; }
 .reveal-ch { display: inline; animation: wsp-letter 0.6s var(--d, 0ms) ease both; }
 @keyframes wsp-letter { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }

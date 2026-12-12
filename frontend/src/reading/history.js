@@ -35,9 +35,10 @@ export function groupByDay(list, t, lang) {
   return groups
 }
 
-/** The three texts of a saved reading; modern Tamil only where it differs. */
+/** The texts of a saved reading: modern Tamil only where it differs, and the
+ *  everyday-Tamil meaning where one was made (readings kept before it have none). */
 export function readingTexts(r) {
   const tamil = r.reading || ''
   const modern = r.modern_tamil && r.modern_tamil !== tamil ? r.modern_tamil : ''
-  return { tamil, modern, english: r.english || '' }
+  return { tamil, modern, meaning: r.meaning_ta || '', english: r.english || '' }
 }

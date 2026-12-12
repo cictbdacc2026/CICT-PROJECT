@@ -157,6 +157,10 @@ _USER_COLUMNS = [
     ("google_sub", "TEXT"),                            # the Google account joined to it ("Sign in with Google")
     ("password_set", "INTEGER NOT NULL DEFAULT 1"),    # 0: made with Google, no password yet
 ]
+# Columns added to readings after the first release
+_READING_COLUMNS = [
+    ("meaning_ta", "TEXT"),                            # what it says, in everyday Tamil
+]
 
 
 def init_db() -> None:
@@ -167,6 +171,10 @@ def init_db() -> None:
         for name, definition in _USER_COLUMNS:
             if name not in cols:
                 conn.execute(f"ALTER TABLE users ADD COLUMN {name} {definition}")
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(readings)")}
+        for name, definition in _READING_COLUMNS:
+            if name not in cols:
+                conn.execute(f"ALTER TABLE readings ADD COLUMN {name} {definition}")
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google ON users(google_sub) WHERE google_sub IS NOT NULL")
         # what is only kept for a while: failed sign-ins (a day), unused reset links
         import time

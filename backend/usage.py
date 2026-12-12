@@ -94,7 +94,7 @@ def add(user: Dict, kind: str) -> None:
 # ── Translations already made ───────────────────────────────────────────────
 
 CACHE_MAX_ROWS = _int_env("TRANSLATION_CACHE_ROWS", 5000)
-_CACHE_VERSION = 1  # raise when the translation prompt changes, so old answers are not reused
+_CACHE_VERSION = 2  # raise when the translation prompt changes, so old answers are not reused (2: the everyday-Tamil meaning)
 
 
 def cache_key(payload: Dict) -> str:

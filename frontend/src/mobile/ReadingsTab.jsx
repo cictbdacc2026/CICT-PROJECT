@@ -23,7 +23,7 @@ const LOOK = {
 
 function Entry({ r, when, onDeleted, summaryRef }) {
   const { t } = useLang()
-  const { tamil, modern } = readingTexts(r)
+  const { tamil, modern, meaning } = readingTexts(r)
   const del = useDeleteReading(r.id, onDeleted)
   return (
     <li className={del.phase === 'gone' ? 'is-leaving' : undefined}>
@@ -50,6 +50,12 @@ function Entry({ r, when, onDeleted, summaryRef }) {
               <p className="m-ta-modern" lang="ta">{modern}</p>
             </section>
           )}
+          {meaning && (
+            <section>
+              <header className="m-card-head"><h3>{t('Meaning, in everyday Tamil', 'எளிய தமிழில் பொருள்')}</h3><CopyButton text={meaning} label={t('Copy', 'நகலெடு')} /></header>
+              <p className="m-ta-meaning" lang="ta">{meaning}</p>
+            </section>
+          )}
           {r.english && (
             <section>
               <header className="m-card-head"><h3>{t('In English', 'ஆங்கிலத்தில்')}</h3><CopyButton text={r.english} label={t('Copy', 'நகலெடு')} /></header>
@@ -57,7 +63,7 @@ function Entry({ r, when, onDeleted, summaryRef }) {
             </section>
           )}
           <div className="m-entry-foot">
-            <ShareButton title={t('A Tamil inscription, read', 'படித்த தமிழ்க் கல்வெட்டு')} text={[tamil, modern, r.english].filter(Boolean).join('\n\n')} className="m-btn m-btn--small" />
+            <ShareButton title={t('A Tamil inscription, read', 'படித்த தமிழ்க் கல்வெட்டு')} text={[tamil, modern, meaning, r.english].filter(Boolean).join('\n\n')} className="m-btn m-btn--small" />
             <DeleteReading del={del} look={LOOK} />
           </div>
         </div>

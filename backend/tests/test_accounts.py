@@ -1,6 +1,7 @@
 from conftest import bearer, owner_session, register
 
 import auth
+import db
 import mailer
 import totp
 
@@ -84,6 +85,34 @@ def test_readings_export_and_delete(client):
     assert data["account"]["email"] == "meena@example.test"
     assert sorted(r["id"] for r in data["readings"]) == ids[1:]
     assert "password_hash" not in data["account"]
+
+
+def test_reading_keeps_its_everyday_meaning(client):
+    h = bearer(register(client)["token"])
+    body = {"filename": "stone.jpg", "reading": "கழஞ்சு பொன்", "meaning_ta": "கோயிலுக்குப் பொன் கொடுக்கப்பட்டது.",
+            "english": "Gold was given to the temple."}
+    assert client.post("/auth/readings", headers=h, json=body).status_code == 200
+    kept = client.get("/auth/readings", headers=h).json()["readings"][0]
+    assert kept["meaning_ta"] == body["meaning_ta"] and kept["english"] == body["english"]
+    assert client.get("/auth/readings/export", headers=h).json()["readings"][0]["meaning_ta"] == body["meaning_ta"]
+    # a reading kept before the meaning existed has none
+    client.post("/auth/readings", headers=h, json={"reading": "கல்"})
+    assert client.get("/auth/readings", headers=h).json()["readings"][0]["meaning_ta"] is None
+
+
+def test_database_from_before_the_meaning_gets_the_column(tmp_path, monkeypatch):
+    import sqlite3
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as conn:
+        conn.execute("CREATE TABLE readings (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, "
+                     "created_at TEXT NOT NULL, filename TEXT, reading TEXT, modern_tamil TEXT, english TEXT)")
+        conn.execute("INSERT INTO readings (user_id, created_at, reading) VALUES (1, '2026-01-01', 'கல்')")
+    monkeypatch.setattr(db, "DB_PATH", path)
+    db.init_db()
+    db.init_db()  # a second start changes nothing
+    with sqlite3.connect(path) as conn:
+        assert "meaning_ta" in {r[1] for r in conn.execute("PRAGMA table_info(readings)")}
+        assert conn.execute("SELECT reading, meaning_ta FROM readings").fetchall() == [("கல்", None)]
 
 
 # ── Deleting the account ────────────────────────────────────────────────────

@@ -152,6 +152,7 @@ function asText(data, lang) {
     out.push(`${i + 1}. ${when(r.created_at)}${r.filename ? ` · ${r.filename}` : ''}`)
     if (r.reading) out.push(`   As read / படித்தது: ${r.reading}`)
     if (r.modern_tamil) out.push(`   Modern Tamil / இன்றைய தமிழ்: ${r.modern_tamil}`)
+    if (r.meaning_ta) out.push(`   Meaning in everyday Tamil / எளிய தமிழில் பொருள்: ${r.meaning_ta}`)
     if (r.english) out.push(`   English / ஆங்கிலம்: ${r.english}`)
     out.push('')
   })
