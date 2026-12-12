@@ -201,6 +201,10 @@ html.tj-locked, html.tj-locked body { overflow: hidden; overscroll-behavior: non
   justify-content: flex-start; pointer-events: auto;
   padding-top: calc(var(--site-header-h, 4.5rem) + 0.75rem); padding-bottom: 1.25rem;
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  /* scrolled up (a phone held sideways), the pane fades out under the
+     see-through header instead of running beneath the Institute's name */
+  --gate-fade: linear-gradient(to bottom, transparent calc(var(--site-header-h, 4.5rem) - 0.25rem), #000 calc(var(--site-header-h, 4.5rem) + 0.75rem));
+  -webkit-mask-image: var(--gate-fade); mask-image: var(--gate-fade);
 }
 .tj-sticky--hero.has-gate::-webkit-scrollbar { display: none; }
 .tj-sticky--hero.has-gate .tj-hero { margin-top: auto; }
