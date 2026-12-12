@@ -8,7 +8,7 @@ import { PLACES, span } from './path'
 import { Scatter, MODEL } from './models'
 import { mouldedBlock, PEDESTAL, WALL_BASE, WALL_COPING } from './mouldings'
 import Gopuram3D from './Gopuram3D'
-import { LITE, aniso } from './device'
+import { LIGHT_ASSETS, LITE, aniso } from './device'
 
 /* ── Compound walls with kavi stripes ──────────────────────────────── */
 
@@ -55,7 +55,7 @@ const WALL_BODY = [WALL_BASE[WALL_BASE.length - 1][0], WALL_COPING[0][0]]
 
 export function StripedWall({ position, length, rotationY = 0 }) {
   // the same plaster as useSurface's, at its size for this device
-  const s = LITE ? '_s' : ''
+  const s = LIGHT_ASSETS ? '_s' : ''
   const plasterMap = useTexture(`${import.meta.env.BASE_URL}textures/white_rough_plaster_diff${s}.webp`)
   const plasterNor = useTexture(`${import.meta.env.BASE_URL}textures/white_rough_plaster_nor${s}.webp`)
   const lime = useSurface('white_rough_plaster', [0.5, 0.5], { color: '#ece6db', roughness: 0.95 })

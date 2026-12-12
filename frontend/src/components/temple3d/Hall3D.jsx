@@ -13,7 +13,7 @@ import { agedBrass } from './lamp'
 import PalmLeafStand from './PalmLeafStand'
 import Courtyard from './Courtyard'
 import { HangingLamps, CeilingLotus, DustMotes } from './HallDetail'
-import { LITE, START_RATIO, aniso } from './device'
+import { LIGHT_ASSETS, LITE, START_RATIO, aniso } from './device'
 
 // Pillared mandapam: z = -5 … -50, side walls at x = ±6.5, roof at 5.4 m.
 const Z0 = -5, Z1 = -50, HALF_W = 6.5, ROOF = 5.4
@@ -89,7 +89,7 @@ function slabFrameGeometry() {
 }
 function ReadingSlab({ lang, frame }) {
   const { size } = useThree()
-  const hi = !LITE && size.width * Math.max(Math.min(2, window.devicePixelRatio || 1), START_RATIO) >= 1400
+  const hi = !LIGHT_ASSETS && size.width * Math.max(Math.min(2, window.devicePixelRatio || 1), START_RATIO) >= 1400
   const canvas = useMemo(() => makeCanvas(hi ? 3072 : 2048, hi ? 1396 : 931), [hi])
   const tex = useMemo(() => {
     const t = canvasTexture(canvas)

@@ -5,25 +5,85 @@
 //    the screen on an ordinary one, so edges are smooth), sharper shadows,
 //    the sharpest texture filtering, the 4K sky and tower, every tree, petal
 //    and sparkle.
-//  · medium: 5 to 7 cores: the same scene, a little less sharp.
-//  · low: 4 cores or fewer, 4 GB or less, a touch-first tablet, a small
-//    window, or data saver on: a lighter scene. A smaller sky and smaller
-//    textures, fewer trees, no petals or sparkles, no shadows, fewer pixels.
+//  · medium: 5 to 7 cores: the same scene, a little less sharp. A phone or
+//    tablet with a capable graphics chip (RICH, below) gets it too.
+//  · low: 4 cores or fewer, 4 GB or less, a touch-first phone or tablet
+//    whose chip is not known to be capable, a small window, or data saver
+//    on: a lighter scene. Fewer trees, no petals or sparkles, no shadows,
+//    fewer pixels.
+// What is downloaded is a separate choice (LIGHT_ASSETS): every phone and
+// tablet gets the smaller sky and textures, which look the same on its screen
+// and take a quarter of the graphics memory, whatever its tier.
 // Whatever the tier, a device that cannot hold its frame rate steps down
 // one notch at a time while it runs, and back up when it can (Stage3D).
-// index.html repeats the low-tier test for its early downloads.
+// index.html repeats the light-assets test for its early downloads.
 const nav = typeof navigator !== 'undefined' ? navigator : {}
 const win = typeof window !== 'undefined' ? window : null
 const media = q => !!win?.matchMedia?.(q).matches
 const small = !!win && Math.min(win.innerWidth, win.innerHeight) < 600
+const coarse = media('(pointer: coarse)')
 const cores = nav.hardwareConcurrency || 8
 const memory = nav.deviceMemory || 8 // only Chromium browsers tell, and never above 8
+const saveData = !!nav.connection?.saveData
 
 // (?quality=low|medium|high in the address chooses a tier by hand, to compare them)
 const asked = (() => { try { return new URLSearchParams(win?.location.search).get('quality') } catch { return null } })()
-export const TIER = ['low', 'medium', 'high'].includes(asked) ? asked
-  : media('(pointer: coarse)') || small || cores <= 4 || memory <= 4 || !!nav.connection?.saveData ? 'low'
-    : cores >= 8 && memory >= 8 ? 'high' : 'medium'
+const chosen = ['low', 'medium', 'high'].includes(asked) ? asked : null
+
+// The graphics chip's name, as WebGL gives it ('' where it is hidden).
+// index.html asks once before the scripts load; a phone only.
+function gpuName() {
+  if (typeof win?.__tirsGPU === 'string') return win.__tirsGPU
+  try {
+    const gl = document.createElement('canvas').getContext('webgl')
+    if (!gl) return ''
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL) || '') : ''
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return name
+  } catch { return '' }
+}
+
+// A phone or tablet that draws the full scene smoothly: an iPhone or iPad
+// on iOS 17 or later (an A12 chip or newer; Safari names no chip), or an
+// Android chip of a flagship from 2020 on: Adreno 650-699 (Snapdragon 865
+// and 888), 725 and up in the 7xx (8 Gen 1 to 8 Gen 3, 7+ Gen 2), 825 and up
+// (8 Elite); Mali-G77 MC9 and G78 MC10 or larger, G610/G615 MC6 or larger,
+// any G7xx, Immortalis; Xclipse 900s. The mid-range chips (Adreno 640 and
+// under, 710-722, 810; Mali-G57, G68, G76; Xclipse 500s), an unknown chip,
+// under 4 GB, or data saver: no.
+// If even the lightest of its steps could not keep up on a visit, it starts
+// with the light scene for the next three days (Stage3D, rememberLight).
+const LIGHT_KEY = 'tirs-3d-light'
+const keptLight = (() => { try { const t = Number(localStorage.getItem(LIGHT_KEY)); return t > 0 && Date.now() - t < 3 * 864e5 } catch { return false } })()
+export function rememberLight() { try { localStorage.setItem(LIGHT_KEY, String(Date.now())) } catch { /* private mode */ } }
+function capableChip() {
+  const ua = nav.userAgent || ''
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && nav.maxTouchPoints > 1)) {
+    const v = Number((ua.match(/ OS (\d+)_/) || ua.match(/Version\/(\d+)/) || [])[1] || 0)
+    return v >= 17
+  }
+  const g = gpuName()
+  let m
+  if ((m = g.match(/Adreno\D*(\d{3})/i))) {
+    const n = Number(m[1])
+    return (n >= 650 && n < 700) || (n >= 725 && n < 800) || n >= 825
+  }
+  if (/Immortalis/i.test(g)) return true
+  if ((m = g.match(/Xclipse\D*(\d{3})/i))) return Number(m[1]) >= 900
+  if ((m = g.match(/Mali-G(\d+)(?:\s*M[CP](\d+))?/i))) {
+    const n = Number(m[1]), cores = Number(m[2] || 0)
+    return n >= 700 || (n >= 610 && n < 700 && cores >= 6) || (n === 77 && cores >= 9) || (n === 78 && cores >= 10)
+  }
+  return false
+}
+export const RICH = !chosen && coarse && memory >= 4 && !saveData && !keptLight && capableChip()
+
+export const TIER = chosen || (RICH ? 'medium'
+  : coarse || small || cores <= 4 || memory <= 4 || saveData ? 'low'
+    : cores >= 8 && memory >= 8 ? 'high' : 'medium')
+// the smaller files: index.html's rule (?quality=low or high chooses by hand)
+export const LIGHT_ASSETS = asked === 'low' || (asked !== 'high' && (coarse || small || cores <= 4 || memory <= 4 || saveData))
 export const LITE = TIER === 'low'
 export const HIGH = TIER === 'high'
 
@@ -39,15 +99,26 @@ export const HIGH = TIER === 'high'
 // the page's pixels): it starts a little sharper than the page and sharpens
 // up to its screen's own pixels (at most 2) while it keeps up.
 const screen = win?.devicePixelRatio || 1
-export const PHONE = small && media('(pointer: coarse)')
+export const PHONE = small && coarse
+// (one with shadows sharpens only to 1.5: finer is hard to see on a phone's
+// screen, and the gate, the costliest view, would make it step back down)
 const top = HIGH ? Math.min(2, Math.max(1.5, screen))
-  : PHONE ? Math.min(2, Math.max(1.25, screen))
+  : PHONE ? Math.min(LITE ? 2 : 1.5, Math.max(1.25, screen))
     : LITE ? 1.25 : Math.min(1.5, Math.max(1.25, screen))
 const ratios = [...new Set([top, 1.5, 1.25, 1].filter(r => r <= top))]
+// A phone or tablet with shadows (RICH, or ?quality=medium on one) draws them
+// at 1024 texels (2048 once it has sharpened to 1.5): on its screen they look
+// the same as the desktop's 2048, at a quarter of the work. When they change
+// (a door swings, the sun moves) they are drawn every other frame: a shadow
+// one frame behind is not to be seen.
+const touchShadows = coarse && !HIGH
 export const QUALITY_STEPS = LITE
   ? ratios.map(ratio => ({ ratio, shadow: 0, every: 1 }))
-  : [...ratios.map(ratio => ({ ratio, shadow: HIGH && ratio >= 1.5 ? 4096 : 2048, every: 1 })),
-      { ratio: 1, shadow: 1024, every: 1 }, { ratio: 1, shadow: 1024, every: 3 }, { ratio: 1, shadow: 512, every: 6 }]
+  : touchShadows
+    ? [...ratios.map(ratio => ({ ratio, shadow: ratio >= 1.5 ? 2048 : 1024, every: 2 })),
+        { ratio: 1, shadow: 1024, every: 3 }, { ratio: 1, shadow: 512, every: 4 }, { ratio: 1, shadow: 512, every: 6 }]
+    : [...ratios.map(ratio => ({ ratio, shadow: HIGH && ratio >= 1.5 ? 4096 : 2048, every: 1 })),
+        { ratio: 1, shadow: 1024, every: 1 }, { ratio: 1, shadow: 1024, every: 3 }, { ratio: 1, shadow: 512, every: 6 }]
 // Where it starts. What a graphics chip keeps up with is set by the pixels it
 // draws each frame, so a very large window (an ultra-wide, 4K or portrait
 // monitor) starts less sharp than the tier alone would say: measured on a

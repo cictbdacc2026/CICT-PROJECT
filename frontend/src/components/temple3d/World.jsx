@@ -6,7 +6,8 @@ import { samplePose, sampleLight, framePlaque, frameStand, framePanel, span, PLA
 import Gopuram3D from './Gopuram3D'
 import Outer3D from './Outer3D'
 import Hall3D from './Hall3D'
-import { LITE } from './device'
+import { LIGHT_ASSETS } from './device'
+import { sunShadow } from './sunShadow'
 
 // radians the sky is tipped by in the courtyard (World's Rig)
 const COURT_SKY_TILT = -0.4
@@ -40,18 +41,31 @@ function Rig({ rail, reduced, pointer, shadowSize, shadowEvery = 1 }) {
       s.shadow.map = null
     }
   }, [shadowSize])
-  // on the lowest steps the shadows are redrawn only every few frames (the sun
-  // and the camera move little in between): far less work, and no pause
+  // The shadows are drawn again only when they can have changed: the sun has
+  // moved (its height and its aim follow the walk), a door has swung or the
+  // courtyard come into view (sunShadow), and twice a second or so besides,
+  // for a model that has just arrived. The camera's own movement changes
+  // nothing in them: out at the gate, where the sun stands still, a swipe
+  // costs no shadow drawing at all. On the lowest steps a change is drawn
+  // every few frames (the sun moves little in between).
   const frames = useRef(0)
+  const drawnFrom = useMemo(() => new THREE.Vector3(Infinity, 0, 0), [])
   useEffect(() => {
     const sh = sun.current.shadow
-    sh.autoUpdate = shadowEvery <= 1
+    sh.autoUpdate = false
     sh.needsUpdate = true
-  }, [shadowEvery])
-  useFrame(() => {
-    if (shadowEvery <= 1) return
-    if (++frames.current % shadowEvery === 0) sun.current.shadow.needsUpdate = true
-  })
+  }, [shadowEvery, shadowSize])
+  const redrawShadows = () => {
+    const s = sun.current
+    if (!s.castShadow) return
+    frames.current++
+    const moved = drawnFrom.distanceToSquared(s.position) > 1e-6 || sunShadow.stale || frames.current % 30 === 0
+    if (moved && frames.current % shadowEvery === 0) {
+      s.shadow.needsUpdate = true
+      drawnFrom.copy(s.position)
+      sunShadow.stale = false
+    }
+  }
 
   // the plaque's text keeps clear of the header, whose height changes with the
   // width and the language
@@ -128,6 +142,7 @@ function Rig({ rail, reduced, pointer, shadowSize, shadowEvery = 1 }) {
     const e = THREE.MathUtils.degToRad(L.elev)
     sunDir.set(Math.cos(e) * -0.78, Math.sin(e), Math.cos(e) * 0.62).normalize()
     sun.current.position.copy(sunDir).multiplyScalar(120).add(target.position)
+    redrawShadows()
     sun.current.color.copy(L.sun)
     sun.current.intensity = L.sunI
     hemi.current.color.copy(L.sky)
@@ -241,7 +256,7 @@ const asSky = t => {
 }
 function Environment() {
   const { gl, scene } = useThree()
-  const sky = useTexture(`${base}hdri/${LITE ? 'sky_2k' : 'sky_4k'}.jpg?v=7`, asSky)
+  const sky = useTexture(`${base}hdri/${LIGHT_ASSETS ? 'sky_2k' : 'sky_4k'}.jpg?v=7`, asSky)
   useEffect(() => {
     // The light the surfaces take from the sky is worked out from the image's
     // stored values read as they are (linear), the light the stone, lamps and
@@ -325,7 +340,7 @@ export default function World({ rail, reduced, pointer, shadowSize, shadowEvery,
         <Gopuram3D rail={rail} />
         <Outer3D rail={rail} reduced={reduced} settled={settled} />
       </Outdoors>
-      {settled && <Suspense fallback={null}><Hall3D rail={rail} lang={lang} lite={LITE} /><WarmUp /></Suspense>}
+      {settled && <Suspense fallback={null}><Hall3D rail={rail} lang={lang} lite={LIGHT_ASSETS} /><WarmUp /></Suspense>}
     </>
   )
 }

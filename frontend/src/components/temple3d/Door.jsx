@@ -9,6 +9,7 @@ import { boxUV } from './models'
 import { span } from './path'
 import { marigoldGeometry, marigoldMaterial, mangoLeaf, mangoMaterial, budGeo, ORANGE, YELLOW, ROSE, LEAF_TONES } from './flowers'
 import { LITE } from './device'
+import { sunShadow } from './sunShadow'
 
 // A small seeded generator, so every door and garland is laid out the same way
 // on every load.
@@ -164,7 +165,10 @@ function Leaf({ side, width, height, T, rail, open, wood, brass, layout }) {
     })
     for (const r of [bosses, washers, roses]) r.current.instanceMatrix.needsUpdate = true
   }, [layout, k])
-  useFrame(() => { ref.current.rotation.y = -side * span(rail.smooth, open[0], open[1]) * 1.45 })
+  useFrame(() => {
+    const y = -side * span(rail.smooth, open[0], open[1]) * 1.45
+    if (ref.current.rotation.y !== y) { ref.current.rotation.y = y; sunShadow.stale = true }
+  })
   const knockY = Math.min(1.35, height * 0.36)
   const knockX = width - layout.S - 0.16
   return (

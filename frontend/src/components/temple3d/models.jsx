@@ -1,7 +1,8 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
-import { LITE } from './device'
+import { LIGHT_ASSETS } from './device'
+import { sunShadow } from './sunShadow'
 
 // Scanned and modelled assets in public/models (compressed with meshopt).
 // Sources and licences are recorded in frontend/CREDITS.md (not shown on the site).
@@ -9,7 +10,7 @@ import { LITE } from './device'
 // (a quarter of the graphics memory). index.html preloads the gopuram by the
 // same rule.
 const base = import.meta.env.BASE_URL
-const s = LITE ? '_s' : ''
+const s = LIGHT_ASSETS ? '_s' : ''
 export const MODEL = {
   pillar: `${base}models/pillar.glb`, // Hindu Temple Pillar, Zenodo 10272130, CC BY 4.0
   gopuram: `${base}models/gopuram${s}.glb`, // Uthirakosamangai temple, Archéomatique, Sketchfab, CC BY-NC 4.0
@@ -147,6 +148,7 @@ function InstancedPart({ geometry, material, matrices }) {
     matrices.forEach((m, i) => ref.current.setMatrixAt(i, m))
     ref.current.instanceMatrix.needsUpdate = true
     ref.current.computeBoundingSphere()
+    sunShadow.stale = true // its shadows, at the next frame
   }, [matrices, geometry, material])
   return <instancedMesh ref={ref} args={[geometry, material, matrices.length]} castShadow receiveShadow />
 }

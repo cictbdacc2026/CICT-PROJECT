@@ -3,7 +3,7 @@ import { reportError } from '../../shell/reportError'
 import { Canvas, useThree } from '@react-three/fiber'
 import { fontsReady } from './canvasArt'
 import World from './World'
-import { LITE, TIER, QUALITY_STEPS, START_STEP } from './device'
+import { LITE, RICH, TIER, QUALITY_STEPS, START_STEP, rememberLight } from './device'
 import { DOORS_OPEN } from './rail'
 
 // The 3D scene behind the page. It is a chunk of its own (three.js and the
@@ -19,7 +19,9 @@ export default function Stage3D({ rail, reduced, pointer, anchors, lang, paused,
   const [fonts, setFonts] = useState(false)
   const [step, setStep] = useState(START_STEP)
   const { ratio: dpr, shadow, every } = QUALITY_STEPS[step]
-  const decline = () => { if (step < QUALITY_STEPS.length - 1) setStep(step + 1) }
+  // a phone given the full scene that cannot keep up even at its lightest
+  // step starts with the light scene next time (device.js)
+  const decline = () => { if (step < QUALITY_STEPS.length - 1) setStep(step + 1); else if (RICH) rememberLight() }
   const incline = () => { if (step > 0) setStep(step - 1) }
   const lost = useRef(onLost)
   lost.current = onLost

@@ -6,7 +6,7 @@ import { MODEL } from './models'
 import TempleDoor from './Door'
 import { makeCanvas, canvasTexture } from './canvasArt'
 import { mouldedBlock, ADHISHTHANA, KANTHA } from './mouldings'
-import { LITE, START_RATIO, aniso } from './device'
+import { LIGHT_ASSETS, START_RATIO, aniso } from './device'
 
 // Gopuram of the Uthirakosamangai temple (photogrammetry, Archéomatique).
 // The scan supplies everything from the carved, pilastered stone wall up to
@@ -31,7 +31,7 @@ let upgraded = false
 function useSharperTower(material) {
   useEffect(() => {
     if (upgraded || !material) return
-    if (LITE || window.innerWidth * Math.max(window.devicePixelRatio || 1, START_RATIO) < 1600) return
+    if (LIGHT_ASSETS || window.innerWidth * Math.max(window.devicePixelRatio || 1, START_RATIO) < 1600) return
     upgraded = true
     const id = setTimeout(() => {
       new THREE.TextureLoader().load(MODEL.gopuram4k, tex => {

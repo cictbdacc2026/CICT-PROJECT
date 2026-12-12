@@ -58,7 +58,9 @@
             soft = !gl
             if (gl) {
               var info = gl.getExtension('WEBGL_debug_renderer_info')
-              soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''))
+              var chip = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '')
+              soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(chip)
+              window.__tirsGPU = info ? chip : '' // the chip's name, for the scene's tier (device.js)
               var lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext()
             }
             window.__tirsSoftGL = soft

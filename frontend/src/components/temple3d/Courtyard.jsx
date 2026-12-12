@@ -8,7 +8,8 @@ import { mouldedBlock } from './mouldings'
 import { boxUV, Scatter, MODEL } from './models'
 import { asFoliage } from './Outer3D'
 import { WALL, PANEL, DOORS_OPEN, panelHeight } from './path'
-import { LITE, aniso } from './device'
+import { LIGHT_ASSETS, LITE, aniso } from './device'
+import { sunShadow } from './sunShadow'
 
 // ── The courtyard behind the hall ────────────────────────────────────────
 // Through the doors at the end of the hall: the open courtyard, in the
@@ -220,7 +221,7 @@ function wallGeometry(cw) {
 // again in runs, as they were cut, eight rows to a panel. It is a mask: the
 // depth of the cut, 0 to 1, in its alpha; the panels in a 2 by 2 grid.
 const PANELS = 4
-const LETTERS = `${import.meta.env.BASE_URL}textures/inscriptions${LITE ? '_s' : ''}.webp`
+const LETTERS = `${import.meta.env.BASE_URL}textures/inscriptions${LIGHT_ASSETS ? '_s' : ''}.webp`
 const loadImage = url => new Promise((resolve, reject) => {
   const im = new Image()
   im.onload = () => resolve(im)
@@ -552,7 +553,10 @@ export default function Courtyard({ rail }) {
   // drawn only once the doors begin to open (its shaders are compiled ahead,
   // with the hall's: World.jsx)
   const group = useRef()
-  useFrame(() => { group.current.visible = rail.smooth > DOORS_OPEN[0] - 0.12 })
+  useFrame(() => {
+    const v = rail.smooth > DOORS_OPEN[0] - 0.12
+    if (group.current.visible !== v) { group.current.visible = v; sunShadow.stale = true }
+  })
   return (
     <group ref={group}>
       <Wall sandstone={sandstone} />

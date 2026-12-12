@@ -1,14 +1,14 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { useTexture } from '@react-three/drei'
-import { LITE, aniso } from './device'
+import { LIGHT_ASSETS, aniso } from './device'
 
 // CC0 surfaces from Poly Haven, stored in public/textures (diffuse + normal).
 // Light devices get half-size maps (_s).
 const base = import.meta.env.BASE_URL
 
 export function useSurface(name, repeat = [1, 1], params = {}) {
-  const s = LITE ? '_s' : ''
+  const s = LIGHT_ASSETS ? '_s' : ''
   const tex = useTexture({
     map: `${base}textures/${name}_diff${s}.webp`,
     normalMap: `${base}textures/${name}_nor${s}.webp`,
@@ -40,7 +40,7 @@ export function useSurface(name, repeat = [1, 1], params = {}) {
 const GENERATED = { teak: 1, granite: 1, ashlar: 4, slabs: 4, sandstone: 4 }
 const HAS_ROUGH = { teak: true, slabs: true }
 export function useGenerated(name, repeat = [1, 1], params = {}) {
-  const s = LITE ? '_s' : ''
+  const s = LIGHT_ASSETS ? '_s' : ''
   const tex = useTexture({
     map: `${base}textures/${name}_diff${s}.webp`,
     normalMap: `${base}textures/${name}_nor${s}.webp`,
