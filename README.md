@@ -3,8 +3,9 @@
 A web application of the Central Institute of Classical Tamil (CICT) for reading
 Tamil stone inscriptions from a photograph. A visitor photographs an
 inscription, chooses the lines (or an area, or the whole photo) to read, and
-gets the text as carved, what it says in everyday Tamil (whole, certain
-sentences only) and in English. Every reading is saved to the visitor's account.
+gets the text as carved, and what it says in everyday Tamil and in plain
+English, side by side (in whole sentences, and in both languages whatever the
+site's language). Every reading is saved to the visitor's account.
 
 ## What it is made of
 
@@ -37,7 +38,7 @@ graph TD
     C --> D["Glyph classifier (150 classes)"]
     D --> E["Correction memory (expert overrides)"]
     E --> F["Gemini: word spacing, everyday-Tamil meaning, English"]
-    F --> G["Reading: as carved, meaning in everyday Tamil, English"]
+    F --> G["Reading: as carved; meaning in Tamil and in English"]
 ```
 
 | File | Role |
@@ -149,7 +150,10 @@ site from outside.
 
 For a real-device check of the 3D scene, `?quality=low|medium|high` in the
 address picks a quality by hand; the System page lists any "3D scene" errors
-that visitors' browsers report.
+that visitors' browsers report. Phones and tablets with a capable graphics chip
+(iOS 17 or later; recent Snapdragon, Dimensity, Tensor and Exynos flagships)
+get the full scene with its shadows, others the light one (see
+`frontend/src/components/temple3d/device.js`).
 
 ## Deployment
 

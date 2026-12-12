@@ -45,6 +45,22 @@ for (const lang of ['en', 'ta']) {
   })
 }
 
+// a photo with three lines, read and translated by stand-in services
+async function standInReading(page) {
+  // three level lines, in the shape /detect-lines gives
+  const line = (id, y) => ({ id, a: 0, b: y, x0: 80, x1: 1080, up: 55, down: 55, boxes: 8, pts: [[80, y - 55], [1080, y - 55], [1080, y + 55], [80, y + 55]] })
+  await page.route(api('detect-lines'), r => json(r, 200, { width: 1200, height: 800, lines: [line(1, 175), line(2, 355), line(3, 535)] }))
+  await page.route(api('translate'), r => {
+    const letters = ['வ', 'ட', 'க', 'ரை', 'ய', 'ர', 'சு']
+    return json(r, 200, { words: letters.map((c, i) => ({ id: i + 1, x: 100 + i * 60, y: 140, w: 50, h: 60, modern_tamil: c, confidence: 0.9, line: 1 })), alternative_sentences: [], full_sentence: letters.join(' ') })
+  })
+  await page.route(api('refine-ai'), r => json(r, 200, {
+    ai_refined_sentence: 'வடகரை யரசு', modern_tamil_sentence: 'வடகரையில் அரசு', english_translation: 'The king, on the northern bank.',
+    tamil_meaning: 'வடக்குக் கரையில் அரசனின் ஆட்சி இருந்தது.', plain_english: 'The king ruled on the northern bank.',
+    ai_meaning: 'ஓர் இடத்தையும் அரசனையும் குறிக்கும் சிறு வரி.', english_meaning: 'A short line naming a place and the king.', line_breakdown: [],
+  }))
+}
+
 test.describe('signed in', () => {
   test.use({ user: READER })
 
@@ -100,18 +116,7 @@ test.describe('signed in', () => {
 
   test('a reading, and a report about it', async ({ page }) => {
     let report = null
-    // three level lines, in the shape /detect-lines gives
-    const line = (id, y) => ({ id, a: 0, b: y, x0: 80, x1: 1080, up: 55, down: 55, boxes: 8, pts: [[80, y - 55], [1080, y - 55], [1080, y + 55], [80, y + 55]] })
-    await page.route(api('detect-lines'), r => json(r, 200, { width: 1200, height: 800, lines: [line(1, 175), line(2, 355), line(3, 535)] }))
-    await page.route(api('translate'), r => {
-      const letters = ['வ', 'ட', 'க', 'ரை', 'ய', 'ர', 'சு']
-      return json(r, 200, { words: letters.map((c, i) => ({ id: i + 1, x: 100 + i * 60, y: 140, w: 50, h: 60, modern_tamil: c, confidence: 0.9, line: 1 })), alternative_sentences: [], full_sentence: letters.join(' ') })
-    })
-    await page.route(api('refine-ai'), r => json(r, 200, {
-      ai_refined_sentence: 'வடகரை யரசு', modern_tamil_sentence: 'வடகரையில் அரசு', english_translation: 'The king, on the northern bank.',
-      tamil_meaning: 'வடக்குக் கரையில் அரசனின் ஆட்சி இருந்தது.',
-      english_meaning: 'A short line naming a place and the king.', line_breakdown: [],
-    }))
+    await standInReading(page)
     await page.route(api('reports'), r => { report = JSON.parse(r.request().postData()); return json(r, 201, { id: 5 }) })
 
     await page.goto('/')
@@ -127,13 +132,22 @@ test.describe('signed in', () => {
     await page.locator('.m-chip').nth(1).click()
     await page.locator('.m-actionbar button', { hasText: 'Start' }).click()
     await expect(page.locator('.m-result')).toBeVisible()
-    // three texts: as carved, what it says in everyday Tamil, and the English
+    // two cards: as carved, and what it says, in Tamil and in English
     const cards = page.locator('.m-result .m-card')
-    await expect(cards).toHaveCount(3)
+    await expect(cards).toHaveCount(2)
     await expect(cards.nth(0)).toContainText('Tamil, as read from the stone')
-    await expect(cards.nth(1)).toContainText('Meaning, in everyday Tamil')
-    await expect(cards.nth(1).locator('.m-ta-meaning')).toHaveText('வடக்குக் கரையில் அரசனின் ஆட்சி இருந்தது.')
-    await expect(cards.nth(2)).toContainText('The king, on the northern bank.')
+    await expect(cards.nth(1).locator('.m-meaning-title')).toHaveText('Meaning')
+    const ta = cards.nth(1).locator('.m-bi-col--ta'), en = cards.nth(1).locator('.m-bi-col--en')
+    await expect(ta.locator('.m-bi-ta')).toHaveText('வடக்குக் கரையில் அரசனின் ஆட்சி இருந்தது.')
+    await expect(en.locator('.m-bi-en')).toHaveText('The king ruled on the northern bank.')
+    // on an upright phone the English is under the Tamil, at full width
+    const [tb, eb] = [await ta.boundingBox(), await en.boundingBox()]
+    expect(eb.y).toBeGreaterThan(tb.y + tb.height - 1)
+    expect(Math.abs(eb.width - tb.width)).toBeLessThan(2)
+    // the note on the inscription, in both languages too
+    const about = page.locator('.m-result .m-bi--quiet')
+    await expect(about).toContainText('ஓர் இடத்தையும் அரசனையும் குறிக்கும் சிறு வரி.')
+    await expect(about).toContainText('A short line naming a place and the king.')
 
     await page.locator('.m-report-open').click()
     const form = page.locator('.m-report-form')
@@ -147,6 +161,29 @@ test.describe('signed in', () => {
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('.m-report-ok'))).toBe(true) // the thanks is read out
     expect(report).toMatchObject({ kind: 'translation', message: 'Line 2: the last letter looks like ண.' })
     expect(report.reading).toBeTruthy()
+    await expectNoSidewaysScroll(page)
+  })
+})
+
+test.describe('in Tamil, the phone on its side', () => {
+  test.use({ user: READER, lang: 'ta', viewport: { width: 860, height: 390 } })
+
+  test('the meaning still comes in Tamil and in English, side by side', async ({ page }) => {
+    await standInReading(page)
+    await page.goto('/')
+    await page.locator('input[type=file]:not([capture])').setInputFiles(await samplePhoto(page))
+    await page.locator('.m-sheet .m-option').first().click()
+    await page.locator('.m-chip').nth(1).click()
+    await page.locator('.m-actionbar .m-btn--primary').click()
+    const card = page.locator('.m-result .m-card--meaning')
+    await expect(card.locator('.m-meaning-title')).toHaveText('பொருள்')
+    const ta = card.locator('.m-bi-col--ta'), en = card.locator('.m-bi-col--en')
+    await expect(ta.locator('.m-bi-ta')).toHaveText('வடக்குக் கரையில் அரசனின் ஆட்சி இருந்தது.')
+    await expect(en.locator('.m-bi-en')).toHaveText('The king ruled on the northern bank.')
+    const [tb, eb] = [await ta.boundingBox(), await en.boundingBox()]
+    expect(eb.x).toBeGreaterThan(tb.x + tb.width - 1) // English on the right
+    expect(Math.abs(eb.y - tb.y)).toBeLessThan(2)
+    await expect(page.locator('.m-result .m-bi--quiet')).toContainText('A short line naming a place and the king.')
     await expectNoSidewaysScroll(page)
   })
 })

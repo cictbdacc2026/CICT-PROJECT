@@ -80,19 +80,24 @@ export function useInscriptionReading() {
       saveReading({ filename: meta.name, reading: rawText })
       return
     }
+    const text = v => (typeof v === 'string' ? v.trim() : '')
     const out = {
       raw: rawText, lines: lineTexts, alternatives, ...meta,
-      carved: data.ai_refined_sentence || '',
-      modern: data.modern_tamil_sentence || '',
-      // what it says, in everyday Tamil: whole sentences only, '' when none was certain
-      meaningTa: typeof data.tamil_meaning === 'string' ? data.tamil_meaning.trim() : '',
-      english: data.english_translation || '',
-      note: data.english_meaning || data.ai_meaning || '',
+      carved: text(data.ai_refined_sentence),
+      modern: text(data.modern_tamil_sentence),
+      // what it says, side by side: in everyday Tamil and in plain English
+      // (whole sentences, backend/meaning.py), whatever the site's language
+      meaningTa: text(data.tamil_meaning),
+      meaningEn: text(data.plain_english) || text(data.english_translation),
+      english: text(data.english_translation), // the faithful translation, line by line
+      // a note on the inscription, in both languages
+      noteTa: text(data.ai_meaning),
+      noteEn: text(data.english_meaning),
       lineBreakdown: data.line_breakdown || [],
     }
     setResult(out)
     setStage('done')
-    saveReading({ filename: meta.name, reading: out.carved || rawText, modern_tamil: out.modern, meaning_ta: out.meaningTa, english: out.english })
+    saveReading({ filename: meta.name, reading: out.carved || rawText, modern_tamil: out.modern, meaning_ta: out.meaningTa, english: out.meaningEn || out.english })
   }
 
   /**

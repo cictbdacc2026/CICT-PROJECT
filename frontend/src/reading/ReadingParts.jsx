@@ -10,10 +10,12 @@ const REPORT_LOOK = {
 }
 
 // The pieces of a reading, for the workspace: the result (the steps while it
-// is read are a page of their own, in Workspace.jsx). The result is one card: what was read and what to do next at the
-// top; the Tamil (as read, and what it says in everyday Tamil) beside the
-// English, so the meaning is in view at once; then what the meaning covers, a note on the
-// inscription, and each line on its own row.
+// is read are a page of their own, in Workspace.jsx). The result is one card:
+// what was read and what to do next at the top; the Tamil as read from the
+// stone; then what it says, in Tamil and in English side by side (one under
+// the other where the card is narrow), in both languages whatever the site's
+// language; then what the meaning covers, a note on the inscription (also in
+// both languages), and each line on its own row.
 
 function graphemes(text) {
   if (typeof Intl !== 'undefined' && Intl.Segmenter) {
@@ -76,24 +78,58 @@ export function ContextNote({ result }) {
   )
 }
 
-// What the inscription says, in everyday Tamil: whole, certain sentences only
-// (backend/meaning.py), so this says so when none could be made. Shown once a
-// translation came back; a reading kept from before has no meaning to show.
-export function hasMeaningTa(result) {
-  return !result.failed && typeof result.meaningTa === 'string'
-}
-
-export function noMeaningTa(t) {
-  return t('No whole sentence could be made with certainty from this part, so no everyday meaning is given.',
-    'இந்தப் பகுதியிலிருந்து உறுதியான முழு வாக்கியம் எதுவும் அமையவில்லை; அதனால் எளிய தமிழ்ப் பொருள் தரப்படவில்லை.')
-}
-
-function PaneHead({ title, copy }) {
+function PaneHead({ title, copy, as: H = 'h3' }) {
   const { t } = useLang()
   return (
     <div className="wsp-pane-head">
-      <h3>{title}</h3>
+      <H>{title}</H>
       <CopyButton text={copy} label={t('Copy', 'நகலெடு')} />
+    </div>
+  )
+}
+
+/** Two texts side by side, Tamil on the left and English on the right (one
+ *  under the other in a narrow card): the meaning, or the note. */
+export function Bilingual({ ta, en, taTitle, enTitle, look = 'wsp', quiet = false }) {
+  const { t } = useLang()
+  if (!ta && !en) return null
+  const head = (title, copy) => look === 'wsp'
+    ? <PaneHead title={title} copy={copy} as="h4" />
+    : <header className="m-bi-head"><h4>{title}</h4><CopyButton text={copy} label={t('Copy', 'நகலெடு')} /></header>
+  return (
+    <div className={`${look}-bi${quiet ? ` ${look}-bi--quiet` : ''}`}>
+      {ta && (
+        <div className={`${look}-bi-col ${look}-bi-col--ta`}>
+          {head(taTitle || t('In Tamil', 'தமிழில்'), ta)}
+          <p className={`${look}-bi-ta`} lang="ta">{ta}</p>
+        </div>
+      )}
+      {en && (
+        <div className={`${look}-bi-col ${look}-bi-col--en`}>
+          {head(enTitle || t('In English', 'ஆங்கிலத்தில்'), en)}
+          <p className={`${look}-bi-en`} lang="en">{en}</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Why there is no meaning: today's translations are used up, or the
+ *  translation did not come back (with a way to ask again). */
+export function NoTranslation({ result, onRetry, look = 'wsp' }) {
+  const { t } = useLang()
+  return (
+    <div className={`${look}-unavailable`}>
+      {result.failReason === 'limit'
+        ? <p>{t('You have had the most translations allowed for one day. The Tamil above is as read from the stone; translations start again tomorrow.',
+          'ஒரு நாளுக்கான அதிகபட்ச மொழிபெயர்ப்புகளைப் பெற்றுவிட்டீர்கள். மேலே உள்ள தமிழ் கல்லிலிருந்து படித்தபடியே உள்ளது; நாளை மீண்டும் மொழிபெயர்ப்பு கிடைக்கும்.')}</p>
+        : <>
+          <p>{t('The meaning is not available just now. The Tamil above is as read from the stone.',
+            'பொருள் இப்போது கிடைக்கவில்லை. மேலே உள்ள தமிழ் கல்லிலிருந்து படித்தபடியே உள்ளது.')}</p>
+          <button type="button" className={look === 'wsp' ? 'wsp-btn wsp-btn--small' : 'm-btn m-btn--small'} onClick={onRetry}>
+            {t('Try again', 'மீண்டும் முயல்க')}
+          </button>
+        </>}
     </div>
   )
 }
@@ -103,6 +139,7 @@ export function ReadingResult({ result, scope, actions, onRetryTranslation }) {
   const { t } = useLang()
   const tamil = result.carved || result.raw
   const modern = result.modern && result.modern !== result.carved ? result.modern : ''
+  const meaningEn = result.meaningEn || result.english
   // each line on its own: the service's per-line reading, or the characters as read
   const byLine = result.lineBreakdown?.length
     ? result.lineBreakdown.map(l => ({ tamil: l.epigraphic_text, modern: l.modern_meaning, english: l.english_translation }))
@@ -123,54 +160,31 @@ export function ReadingResult({ result, scope, actions, onRetryTranslation }) {
         {actions && <div className="wsp-actions">{actions}</div>}
       </header>
 
-      <div className="wsp-result-main">
-        <section className="wsp-pane wsp-pane--ta" aria-label={t('In Tamil', 'தமிழில்')}>
-          <PaneHead title={t('Tamil, as read from the stone', 'கல்லில் உள்ளபடி')} copy={tamil} />
-          <Reveal text={tamil} className="wsp-ta-carved" lang="ta" />
-          {modern && (
-            <div className="wsp-pane-sub">
-              <PaneHead title={t('In modern Tamil', 'இன்றைய தமிழில்')} copy={modern} />
-              <p className="wsp-ta-modern" lang="ta">{modern}</p>
-            </div>
-          )}
-          {hasMeaningTa(result) && (
-            <div className="wsp-meaning">
-              <PaneHead title={t('Meaning, in everyday Tamil', 'எளிய தமிழில் பொருள்')} copy={result.meaningTa} />
-              {result.meaningTa
-                ? <p className="wsp-ta-meaning" lang="ta">{result.meaningTa}</p>
-                : <p className="wsp-meaning-none">{noMeaningTa(t)}</p>}
-            </div>
-          )}
-        </section>
+      <section className="wsp-stone" aria-label={t('Tamil, as read from the stone', 'கல்லில் உள்ளபடி')}>
+        <PaneHead title={t('Tamil, as read from the stone', 'கல்லில் உள்ளபடி')} copy={tamil} />
+        <Reveal text={tamil} className="wsp-ta-carved" lang="ta" />
+        {modern && (
+          <div className="wsp-stone-modern">
+            <PaneHead title={t('In modern spelling', 'இன்றைய எழுத்தில்')} copy={modern} />
+            <p className="wsp-ta-modern" lang="ta">{modern}</p>
+          </div>
+        )}
+      </section>
 
-        <section className="wsp-pane wsp-pane--en" aria-label={t('In English', 'ஆங்கிலத்தில்')}>
-          <PaneHead title={t('In English', 'ஆங்கிலத்தில்')} copy={result.english} />
-          {result.english
-            ? <p className="wsp-en" lang="en">{result.english}</p>
-            : result.failReason === 'limit' ? (
-              <div className="wsp-unavailable">
-                <p>{t('You have had the most translations allowed for one day. The Tamil beside it is as read from the stone; translations start again tomorrow.',
-                  'ஒரு நாளுக்கான அதிகபட்ச மொழிபெயர்ப்புகளைப் பெற்றுவிட்டீர்கள். அருகில் உள்ள தமிழ் கல்லிலிருந்து படித்தபடியே உள்ளது; நாளை மீண்டும் மொழிபெயர்ப்பு கிடைக்கும்.')}</p>
-              </div>
-            ) : (
-              <div className="wsp-unavailable">
-                <p>{t('The English meaning is not available just now. The Tamil beside it is as read from the stone.',
-                  'ஆங்கிலப் பொருள் இப்போது கிடைக்கவில்லை. அருகில் உள்ள தமிழ் கல்லிலிருந்து படித்தபடியே உள்ளது.')}</p>
-                <button type="button" className="wsp-btn wsp-btn--small" onClick={onRetryTranslation}>
-                  {t('Try again', 'மீண்டும் முயல்க')}
-                </button>
-              </div>
-            )}
-        </section>
-      </div>
+      <section className="wsp-meanings" aria-labelledby="wsp-meaning-title">
+        <h3 id="wsp-meaning-title" className="wsp-band-title">{t('Meaning', 'பொருள்')}</h3>
+        {result.failed
+          ? <NoTranslation result={result} onRetry={onRetryTranslation} />
+          : <Bilingual ta={result.meaningTa} en={meaningEn} />}
+      </section>
 
       <div className="wsp-result-body">
         <ContextNote result={result} />
 
-        {result.note && (
+        {(result.noteTa || result.noteEn || result.note) && (
           <section className="wsp-about">
             <h3>{t('About this inscription', 'இந்தக் கல்வெட்டைப் பற்றி')}</h3>
-            <p>{result.note}</p>
+            <Bilingual ta={result.noteTa} en={result.noteEn || (result.noteTa ? '' : result.note)} quiet />
           </section>
         )}
 

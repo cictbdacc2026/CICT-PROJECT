@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLang } from '../i18n'
 import { listReadings } from '../auth'
-import { CopyButton } from '../reading/ReadingParts'
+import { Bilingual, CopyButton } from '../reading/ReadingParts'
 import { groupByDay, readingTexts } from '../reading/history'
 import DeleteReading, { useDeleteReading, useListDeletes } from '../reading/DeleteReading'
 import { ShareButton } from './ReadTab'
@@ -50,16 +50,10 @@ function Entry({ r, when, onDeleted, summaryRef }) {
               <p className="m-ta-modern" lang="ta">{modern}</p>
             </section>
           )}
-          {meaning && (
+          {(meaning || r.english) && (
             <section>
-              <header className="m-card-head"><h3>{t('Meaning, in everyday Tamil', 'எளிய தமிழில் பொருள்')}</h3><CopyButton text={meaning} label={t('Copy', 'நகலெடு')} /></header>
-              <p className="m-ta-meaning" lang="ta">{meaning}</p>
-            </section>
-          )}
-          {r.english && (
-            <section>
-              <header className="m-card-head"><h3>{t('In English', 'ஆங்கிலத்தில்')}</h3><CopyButton text={r.english} label={t('Copy', 'நகலெடு')} /></header>
-              <p className="m-en" lang="en">{r.english}</p>
+              <h3 className="m-entry-meaning-title">{t('Meaning', 'பொருள்')}</h3>
+              <Bilingual ta={meaning} en={r.english} look="m" />
             </section>
           )}
           <div className="m-entry-foot">

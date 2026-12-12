@@ -52,7 +52,7 @@
 }
 .wsp :focus-visible { outline: 2px solid var(--w-accent); outline-offset: 2px; }
 /* one serif (the display face) for the page title and the dialog; the rest is sans */
-.wsp h2, .wsp h3 { font-family: var(--font-sans); }
+.wsp h2, .wsp h3, .wsp h4 { font-family: var(--font-sans); }
 
 /* ── Head: title, the three steps, the way back ── */
 .wsp-head {
@@ -440,29 +440,36 @@
 :lang(ta) .wsp-result-head h2 { font-size: 1.35rem; line-height: 1.35; }
 .wsp-result-head .wsp-btn { min-height: 2.5rem; padding: 0 1rem; font-size: 0.875rem; }
 
-/* the Tamil and the English: side by side where there is room */
-.wsp-result-main { display: grid; grid-template-columns: minmax(0, 1fr); }
-.wsp-pane { min-width: 0; padding: 1.35rem 1.5rem 1.5rem; }
-.wsp-pane + .wsp-pane { border-top: 1px solid var(--w-line); }
-.wsp-pane--en { background: var(--w-raised-hi); }
-@container result (min-width: 38rem) {
-  .wsp-result-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .wsp-pane + .wsp-pane { border-top: 0; border-left: 1px solid var(--w-line); }
+/* the Tamil as read from the stone, across the card */
+.wsp-stone { padding: 1.35rem 1.5rem 1.45rem; }
+.wsp-stone-modern { margin-top: 1.1rem; padding-top: 1rem; border-top: 1px dashed var(--w-line-2); }
+/* what it says: the Tamil on the left, the English on the right where the
+   card has room, one under the other where it has not; both always shown */
+.wsp-meanings { padding: 1.2rem 1.5rem 1.5rem; border-top: 1px solid var(--w-line); background: var(--w-raised-hi); }
+.wsp-band-title { margin-bottom: 0.8rem; font-size: 1.25rem; font-weight: 600; line-height: 1.2; color: var(--w-ink); }
+:lang(ta) .wsp-band-title { font-size: 1.05rem; line-height: 1.4; }
+.wsp-bi { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+.wsp-bi-col { min-width: 0; padding: 0.95rem 1.1rem 1.1rem; border-radius: 12px; }
+.wsp-bi-col--ta { background: rgba(150, 100, 35, 0.1); box-shadow: inset 0 0 0 1px rgba(150, 100, 35, 0.2); }
+.wsp-bi-col--en { background: #fffaf1; box-shadow: inset 0 0 0 1px var(--w-line); }
+.wsp-bi-col .wsp-pane-head { margin-bottom: 0.45rem; }
+.wsp-bi-col .wsp-pane-head h4 { color: var(--w-ink-2); }
+.wsp-bi-ta { font-family: 'Noto Sans Tamil', 'Noto Sans', sans-serif; font-size: 1.0625rem; line-height: 1.85; color: var(--w-ink); overflow-wrap: anywhere; text-wrap: pretty; }
+.wsp-bi-en { font-family: var(--font-serif); font-size: 1.0625rem; line-height: 1.7; color: var(--w-ink); text-wrap: pretty; }
+/* the note on the inscription: the same two columns, quieter */
+.wsp-bi--quiet .wsp-bi-col { padding: 0; background: none; box-shadow: none; }
+.wsp-bi--quiet .wsp-bi-ta, .wsp-bi--quiet .wsp-bi-en { font-family: inherit; font-size: 0.9375rem; line-height: 1.7; color: var(--w-ink-2); }
+@container result (min-width: 34rem) {
+  .wsp-bi { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.9rem; }
+  .wsp-bi--quiet { gap: 1.5rem; }
+  .wsp-bi--quiet .wsp-bi-col--en { padding-left: 1.5rem; border-left: 1px solid var(--w-line); }
 }
 .wsp-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.65rem; }
 .wsp-pane-head h3, .wsp-pane-head h4 { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--w-ink-3); }
-:lang(ta) .wsp-pane-head h3, :lang(ta) .wsp-result-body h3 { font-size: 0.8125rem; font-weight: 600; }
-.wsp-pane-sub { margin-top: 1.25rem; padding-top: 1.1rem; border-top: 1px dashed var(--w-line-2); }
+:lang(ta) .wsp-pane-head h3, :lang(ta) .wsp-pane-head h4, :lang(ta) .wsp-result-body h3 { font-size: 0.8125rem; font-weight: 600; }
 /* Tamil letters stand taller than Latin ones at the same size: set a little smaller so the two read as one size */
 .wsp-ta-carved { font-family: 'Noto Serif Tamil', serif; font-weight: 500; font-size: clamp(1.125rem, 1.3vw, 1.25rem); line-height: 1.8; color: var(--w-ink); overflow-wrap: anywhere; }
 .wsp-ta-modern { font-family: 'Noto Sans Tamil', 'Noto Sans', sans-serif; font-size: 1rem; line-height: 1.8; color: var(--w-ink-2); overflow-wrap: anywhere; }
-.wsp-en { font-family: var(--font-serif); font-weight: 400; font-size: 1.0625rem; line-height: 1.75; color: var(--w-ink); }
-/* what it says, in everyday Tamil: a tinted inset under the stone's text */
-.wsp-meaning { margin-top: 1.25rem; padding: 0.9rem 1.1rem 1.05rem; border-radius: 12px; background: rgba(150, 100, 35, 0.09); box-shadow: inset 0 0 0 1px rgba(150, 100, 35, 0.16); }
-.wsp-meaning .wsp-pane-head { margin-bottom: 0.45rem; }
-.wsp-meaning .wsp-pane-head h3 { color: var(--w-ink-2); }
-.wsp-ta-meaning { font-family: 'Noto Sans Tamil', 'Noto Sans', sans-serif; font-size: 1.0625rem; line-height: 1.85; color: var(--w-ink); overflow-wrap: anywhere; text-wrap: pretty; }
-.wsp-meaning-none { font-size: 0.875rem; line-height: 1.6; color: var(--w-ink-2); }
 .wsp-unavailable p { font-size: 0.875rem; color: var(--w-ink-2); margin-bottom: 0.75rem; }
 .reveal-ch { display: inline; animation: wsp-letter 0.6s var(--d, 0ms) ease both; }
 @keyframes wsp-letter { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }
@@ -555,7 +562,11 @@
 .wsp-entry[open] > summary { border-radius: 12px 12px 0 0; border-bottom: 1px solid var(--w-line); }
 .wsp-entry[open] .wsp-entry-text { display: none; }
 .wsp-entry[open] .wsp-entry-chev { transform: rotate(180deg); }
-.wsp-entry-body { display: grid; gap: 1rem; padding: 1rem 1rem 1.15rem; }
+.wsp-entry-body { container: result / inline-size; display: grid; gap: 1rem; padding: 1rem 1rem 1.15rem; }
+.wsp-entry-meaning-title { margin-bottom: 0.55rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--w-ink-3); }
+:lang(ta) .wsp-entry-meaning-title { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; text-transform: none; }
+.wsp-entry-body .wsp-bi-col { padding: 0.75rem 0.9rem 0.9rem; }
+.wsp-entry-body .wsp-bi-ta, .wsp-entry-body .wsp-bi-en { font-size: 1rem; }
 .wsp-entry-body section + section { padding-top: 1rem; border-top: 1px dashed var(--w-line-2); }
 .wsp-entry-body .wsp-ta-carved { font-size: 1.0625rem; }
 /* deleting a reading: a quiet button at the foot of the opened entry, which
@@ -631,7 +642,7 @@
   .wsp-dialog-layer { padding: calc(var(--site-header-h, 0px) + 0.75rem) 0.75rem 0.75rem; place-items: start center; }
   .wsp-why { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; padding: 0.95rem 1rem; }
   .wsp-why-art { width: 110px; height: 42px; }
-  .wsp-result-head, .wsp-pane, .wsp-result-body { padding-left: 1rem; padding-right: 1rem; }
+  .wsp-result-head, .wsp-stone, .wsp-meanings, .wsp-result-body { padding-left: 1rem; padding-right: 1rem; }
   .wsp-result-foot { padding-left: 1rem; padding-right: 1rem; }
   .wsp-result-head .wsp-actions { width: 100%; }
   .wsp-result-head .wsp-btn { flex: 1 1 0; }

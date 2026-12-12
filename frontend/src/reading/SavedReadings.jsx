@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLang } from '../i18n'
 import { listReadings } from '../auth'
-import { CopyButton } from './ReadingParts'
+import { Bilingual, CopyButton } from './ReadingParts'
 import { groupByDay, readingTexts } from './history'
 import DeleteReading, { useDeleteReading, useListDeletes } from './DeleteReading'
 
@@ -53,16 +53,10 @@ function Entry({ r, when, onDeleted, summaryRef }) {
               <p className="wsp-ta-modern" lang="ta">{modern}</p>
             </section>
           )}
-          {meaning && (
-            <section>
-              <div className="wsp-pane-head"><h4>{t('Meaning, in everyday Tamil', 'எளிய தமிழில் பொருள்')}</h4><CopyButton text={meaning} label={t('Copy', 'நகலெடு')} /></div>
-              <p className="wsp-ta-meaning" lang="ta">{meaning}</p>
-            </section>
-          )}
-          {english && (
-            <section>
-              <div className="wsp-pane-head"><h4>{t('In English', 'ஆங்கிலத்தில்')}</h4><CopyButton text={english} label={t('Copy', 'நகலெடு')} /></div>
-              <p className="wsp-en" lang="en">{english}</p>
+          {(meaning || english) && (
+            <section className="wsp-entry-meaning">
+              <h4 className="wsp-entry-meaning-title">{t('Meaning', 'பொருள்')}</h4>
+              <Bilingual ta={meaning} en={english} />
             </section>
           )}
           <DeleteReading del={del} look={LOOK} />

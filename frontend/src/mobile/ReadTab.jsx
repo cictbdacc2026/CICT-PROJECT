@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLang } from '../i18n'
 import { useSlow } from '../useSlow'
 import { MAX_REGIONS, Picture } from '../reading/Picture'
-import { ContextNote, CopyButton, Reveal, hasMeaningTa, noMeaningTa } from '../reading/ReadingParts'
+import { Bilingual, ContextNote, CopyButton, NoTranslation, Reveal } from '../reading/ReadingParts'
 import { isPhoneOrTablet } from '../siteKind'
 import { useBackStep } from './back'
 import { ActionBar, FlowBar, Icon, Sheet, Spinner } from './ui'
@@ -23,7 +23,7 @@ const REPORT_LOOK = {
 //             first time for each photo), then tap the lines (or mark an
 //             area, or take the whole photo), then Start;
 //   reading – what is being read, step by step;
-//   result  – the Tamil and the English, to copy or share.
+//   result  – the Tamil as read, and its meaning in Tamil and in English, to copy or share.
 // The reading itself (useInscriptionReading) belongs to the signed-in screens,
 // so it carries on while the visitor looks at another tab.
 
@@ -292,7 +292,8 @@ function Result({ result, scope, onRetry }) {
   const byLine = result.lineBreakdown?.length
     ? result.lineBreakdown.map(l => ({ tamil: l.epigraphic_text, modern: l.modern_meaning, english: l.english_translation }))
     : (result.lines || []).map(l => ({ tamil: l.text }))
-  const shareText = [tamil, modern, result.meaningTa, result.english].filter(Boolean).join('\n\n')
+  const meaningEn = result.meaningEn || result.english
+  const shareText = [tamil, modern, result.meaningTa, meaningEn].filter(Boolean).join('\n\n')
   return (
     <article className="m-result" aria-labelledby="m-result-title">
       <p className="m-result-scope"><span className="m-tick" aria-hidden="true"><Icon name="check" /></span>{t('Read', 'படித்தது')}: <strong>{scope}</strong></p>
@@ -303,45 +304,28 @@ function Result({ result, scope, onRetry }) {
         <Reveal text={tamil} className="m-ta-carved" lang="ta" />
         {modern && (
           <div className="m-card-sub">
-            <header className="m-card-head"><h3>{t('In modern Tamil', 'இன்றைய தமிழில்')}</h3><CopyButton text={modern} label={t('Copy', 'நகலெடு')} /></header>
+            <header className="m-card-head"><h3>{t('In modern spelling', 'இன்றைய எழுத்தில்')}</h3><CopyButton text={modern} label={t('Copy', 'நகலெடு')} /></header>
             <p className="m-ta-modern" lang="ta">{modern}</p>
           </div>
         )}
       </section>
 
-      {hasMeaningTa(result) && (
-        <section className="m-card m-card--meaning">
-          <header className="m-card-head"><h3>{t('Meaning, in everyday Tamil', 'எளிய தமிழில் பொருள்')}</h3><CopyButton text={result.meaningTa} label={t('Copy', 'நகலெடு')} /></header>
-          {result.meaningTa
-            ? <p className="m-ta-meaning" lang="ta">{result.meaningTa}</p>
-            : <p className="m-meaning-none">{noMeaningTa(t)}</p>}
-        </section>
-      )}
-
-      <section className="m-card">
-        <header className="m-card-head"><h3>{t('In English', 'ஆங்கிலத்தில்')}</h3><CopyButton text={result.english} label={t('Copy', 'நகலெடு')} /></header>
-        {result.english
-          ? <p className="m-en" lang="en">{result.english}</p>
-          : result.failReason === 'limit' ? (
-            <div className="m-unavailable">
-              <p>{t('You have had the most translations allowed for one day. The Tamil above is as read from the stone; translations start again tomorrow.', 'ஒரு நாளுக்கான அதிகபட்ச மொழிபெயர்ப்புகளைப் பெற்றுவிட்டீர்கள். மேலே உள்ள தமிழ் கல்லிலிருந்து படித்தபடியே உள்ளது; நாளை மீண்டும் மொழிபெயர்ப்பு கிடைக்கும்.')}</p>
-            </div>
-          ) : (
-            <div className="m-unavailable">
-              <p>{t('The English meaning is not available just now. The Tamil above is as read from the stone.', 'ஆங்கிலப் பொருள் இப்போது கிடைக்கவில்லை. மேலே உள்ள தமிழ் கல்லிலிருந்து படித்தபடியே உள்ளது.')}</p>
-              <button type="button" className="m-btn m-btn--small" onClick={onRetry}>{t('Try again', 'மீண்டும் முயல்க')}</button>
-            </div>
-          )}
+      {/* what it says, in Tamil and in English whatever the site's language */}
+      <section className="m-card m-card--meaning" aria-labelledby="m-meaning-title">
+        <h3 id="m-meaning-title" className="m-meaning-title">{t('Meaning', 'பொருள்')}</h3>
+        {result.failed
+          ? <NoTranslation result={result} onRetry={onRetry} look="m" />
+          : <Bilingual ta={result.meaningTa} en={meaningEn} look="m" />}
       </section>
 
       <ShareButton title={t('A Tamil inscription, read', 'படித்த தமிழ்க் கல்வெட்டு')} text={shareText} />
 
       <ContextNote result={result} />
 
-      {result.note && (
+      {(result.noteTa || result.noteEn || result.note) && (
         <section className="m-block">
           <h3 className="m-section-title">{t('About this inscription', 'இந்தக் கல்வெட்டைப் பற்றி')}</h3>
-          <p className="m-body">{result.note}</p>
+          <Bilingual ta={result.noteTa} en={result.noteEn || (result.noteTa ? '' : result.note)} look="m" quiet />
         </section>
       )}
 
