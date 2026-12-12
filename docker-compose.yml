@@ -66,6 +66,9 @@ services:
       BASE_PATH: ${BASE_PATH:-/}
       # a gateway or CDN in front of this server, if any (deploy/site.env.example)
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
+      # what phones get: "3d" (the 3D walk) or "simple" (the phone site, kept as
+      # a backup). Change it in .env, then `docker compose up -d`: no rebuild
+      PHONE_SITE: ${PHONE_SITE:-3d}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

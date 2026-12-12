@@ -4,6 +4,8 @@ import { ReadingResult } from './ReadingParts'
 import { CameraIcon, useCamera } from './Camera'
 import { useSlow } from '../useSlow'
 import { MAX_REGIONS, Picture } from './Picture'
+import { READ_MODES as MODES, ModeIcon } from './guides'
+import { isPhoneOrTablet } from '../siteKind'
 import '../theme/workspace.css'
 
 // The workspace: one page for reading one photo.
@@ -21,53 +23,6 @@ const STEPS = [
   ['Choose', 'தேர்வு'],
   ['Result', 'முடிவு'],
 ]
-
-const MODES = [
-  {
-    key: 'lines',
-    title: ['Choose lines', 'வரிகளைத் தேர்வு செய்'],
-    short: ['Lines', 'வரிகள்'],
-    badge: ['Best results', 'சிறந்த முடிவு'],
-    what: ['Tap the numbered lines you want to read.', 'படிக்க வேண்டிய வரிகளை அவற்றின் எண்ணைத் தொட்டுத் தேர்வு செய்யுங்கள்.'],
-    points: [
-      ['Each line is read on its own', 'ஒவ்வொரு வரியும் தனியாகப் படிக்கப்படும்'],
-      ['The clearest meaning for that part', 'அந்தப் பகுதிக்குத் தெளிவான பொருள் கிடைக்கும்'],
-    ],
-  },
-  {
-    key: 'regions',
-    title: ['Mark an area', 'பகுதியைக் குறி'],
-    short: ['Area', 'பகுதி'],
-    what: ['Draw a box around the letters you want.', 'வேண்டிய எழுத்துகளைச் சுற்றி ஒரு கட்டம் வரையுங்கள்.'],
-    points: [
-      ['Good for one word or a worn patch', 'ஒரு சொல் அல்லது தேய்ந்த இடத்துக்கு ஏற்றது'],
-      [`When lines are not found · up to ${MAX_REGIONS} areas`, `வரிகள் கிடைக்காதபோது · ${MAX_REGIONS} பகுதிகள் வரை`],
-    ],
-  },
-  {
-    key: 'whole',
-    title: ['Whole photo', 'முழுப் படம்'],
-    short: ['Whole', 'முழுவதும்'],
-    what: ['Reads every line, from top to bottom.', 'எல்லா வரிகளையும் மேலிருந்து கீழாகப் படிக்கும்.'],
-    points: [
-      ['A quick overview of the photo', 'படத்தின் விரைவான சுருக்கம்'],
-      ['Sentences may break at the edges', 'படத்தின் ஓரங்களில் வாக்கியங்கள் அறுபடலாம்'],
-    ],
-  },
-]
-
-// A small drawing for each way: lines, a marked area, the whole photo.
-function ModeIcon({ kind }) {
-  return (
-    <svg className="wsp-mode-icon" viewBox="0 0 40 28" aria-hidden="true" focusable="false">
-      {[6, 14, 22].map((y, i) => (
-        <line key={y} x1="3" x2="37" y1={y} y2={y} className={kind === 'lines' && i === 1 ? 'is-on' : undefined} />
-      ))}
-      {kind === 'regions' && <rect x="12" y="9.5" width="15" height="9" className="is-on" />}
-      {kind === 'whole' && <rect x="1" y="1" width="38" height="26" rx="1.5" className="is-on" />}
-    </svg>
-  )
-}
 
 // Why choosing lines reads better: the wall runs on past both edges of the photo.
 function WhyLines() {
@@ -206,6 +161,7 @@ const TIP_ICONS = {
 // Before a photo: the upload area and what makes a good photo, nothing else.
 function UploadPage({ onPick, onCamera, dragging, history }) {
   const { t } = useLang()
+  const handheld = isPhoneOrTablet()
   const tips = [
     ['straight', ['Straight on', 'நேராக எடுங்கள்'], ['Hold the camera level with the stone, not at an angle.', 'கேமராவைக் கல்லுக்கு நேராகப் பிடியுங்கள், சாய்வாக வேண்டாம்.']],
     ['light', ['Even light', 'சீரான வெளிச்சம்'], ['Daylight or soft side light. No flash glare.', 'பகல் வெளிச்சம் அல்லது மென்மையான பக்க வெளிச்சம். ஃபிளாஷ் வேண்டாம்.']],
@@ -216,12 +172,15 @@ function UploadPage({ onPick, onCamera, dragging, history }) {
       <div className={`wsp-drop${dragging ? ' is-over' : ''}`} onClick={onPick} role="presentation">
         <UploadIcon />
         <h2 id="wsp-upload-title">{t('Upload a photo of the inscription', 'கல்வெட்டின் படத்தைப் பதிவேற்றுங்கள்')}</h2>
-        <p className="wsp-drop-sub">{t('Drag and drop it here, choose it from your device, or take one with your camera.', 'படத்தை இங்கே இழுத்து விடுங்கள், உங்கள் சாதனத்திலிருந்து தேர்வு செய்யுங்கள், அல்லது கேமராவில் படம் எடுங்கள்.')}</p>
-        <div className="wsp-drop-actions">
-          <button type="button" className="wsp-btn wsp-btn--primary" onClick={e => { e.stopPropagation(); onPick() }}>
-            <UploadIcon small />{t('Choose photo', 'படத்தைத் தேர்வு செய்')}
+        {/* on a phone or tablet the camera comes first, and there is nothing to drag */}
+        <p className="wsp-drop-sub">{handheld
+          ? t('Take a photo with your camera, or choose one from your photos.', 'கேமராவில் படம் எடுங்கள், அல்லது உங்கள் படங்களிலிருந்து ஒன்றைத் தேர்வு செய்யுங்கள்.')
+          : t('Drag and drop it here, choose it from your device, or take one with your camera.', 'படத்தை இங்கே இழுத்து விடுங்கள், உங்கள் சாதனத்திலிருந்து தேர்வு செய்யுங்கள், அல்லது கேமராவில் படம் எடுங்கள்.')}</p>
+        <div className={`wsp-drop-actions${handheld ? ' is-handheld' : ''}`}>
+          <button type="button" className={`wsp-btn${handheld ? '' : ' wsp-btn--primary'}`} onClick={e => { e.stopPropagation(); onPick() }}>
+            <UploadIcon small />{handheld ? t('Choose from your photos', 'படங்களிலிருந்து தேர்வு செய்') : t('Choose photo', 'படத்தைத் தேர்வு செய்')}
           </button>
-          <button type="button" className="wsp-btn" onClick={e => { e.stopPropagation(); onCamera() }}>
+          <button type="button" className={`wsp-btn${handheld ? ' wsp-btn--primary' : ''}`} onClick={e => { e.stopPropagation(); onCamera() }}>
             <CameraIcon />{t('Take a photo', 'படம் எடு')}
           </button>
         </div>

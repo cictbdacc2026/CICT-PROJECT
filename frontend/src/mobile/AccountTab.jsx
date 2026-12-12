@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLang } from '../i18n'
 import { SITE } from '../site'
-import { ChangePassword, DeleteAccount, DownloadData, LEGAL, SignOutEverywhere, TwoStep } from '../account/AccountParts'
+import { ChangePassword, DeleteAccount, DownloadData, LEGAL, SignOutEverywhere, TwoStep, withoutPassword } from '../account/AccountParts'
 import { Icon, LangToggle } from './ui'
 
 // the account forms (account/AccountParts.jsx) in the phone site's style
@@ -89,7 +89,7 @@ export default function AccountTab({ session, onSignOut }) {
         <section className="m-group" aria-labelledby="m-acct-title">
           <h2 id="m-acct-title" className="m-group-title">{t('Your account', 'உங்கள் கணக்கு')}</h2>
           <details className="m-row m-disclose">
-            <summary>{t('Change password', 'கடவுச்சொல்லை மாற்று')}<Icon name="chevron" className="m-icon m-disclose-chev" /></summary>
+            <summary>{withoutPassword(user) ? t('Set a password', 'கடவுச்சொல் அமை') : t('Change password', 'கடவுச்சொல்லை மாற்று')}<Icon name="chevron" className="m-icon m-disclose-chev" /></summary>
             <ChangePassword look={PHONE} />
           </details>
           <details className="m-row m-disclose">

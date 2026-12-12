@@ -5,7 +5,7 @@ import { hasWebGL } from './webgl'
 // memory or less, two processor cores or fewer, or graphics drawn without a
 // graphics chip), nor for the rest of a visit in which it lost its graphics
 // memory. There the temple site carries on over its painted sky
-// (TempleJourney's flat form). Phones get the phone site (siteKind.js).
+// (TempleJourney's flat form); a phone gets the phone site (siteKind.js).
 // A loss keeps the scene off for a few minutes of the visit (a device short of
 // graphics memory is not made to fail again at once), then it is tried again.
 const LOST = 'tirs-scene-lost' // when the scene last lost its graphics memory
@@ -22,11 +22,19 @@ try {
   sessionStorage.removeItem('tirs-3d-lost')
 } catch { /* private mode */ }
 
+// Safari on an iPhone or iPad always says 2 processor cores, whatever the
+// chip (WebKit keeps the true number from pages): there the count says nothing.
+export function coresHidden() {
+  const nav = typeof navigator !== 'undefined' ? navigator : {}
+  const ua = nav.userAgent || ''
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && nav.maxTouchPoints > 1)
+}
+
 let weak
 export function weakDevice() {
   if (weak !== undefined) return weak
   const nav = typeof navigator !== 'undefined' ? navigator : {}
-  weak = (nav.deviceMemory || 8) <= 2 || (nav.hardwareConcurrency || 8) <= 2 || drawnInSoftware()
+  weak = (nav.deviceMemory || 8) <= 2 || (!coresHidden() && (nav.hardwareConcurrency || 8) <= 2) || drawnInSoftware()
   return weak
 }
 

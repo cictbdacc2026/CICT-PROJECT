@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useLang } from '../../i18n'
-import { forgotPassword, getAuthConfig, register, signIn, signInCode } from '../../auth'
+import { forgotPassword, getAuthConfig, register, signIn, signInCode, signInGoogle } from '../../auth'
 import { LEGAL } from '../../account/legal'
+import GoogleButton, { useGoogleClientId } from '../../account/GoogleButton'
 import { useSlow } from '../../useSlow'
 import '../../theme/temple3d.css'
 
@@ -10,7 +11,9 @@ import '../../theme/temple3d.css'
 // then the card lifts away like mist and the visitor scrolls down.
 // Besides signing in and creating an account, the card asks for the code of
 // two-step sign-in when the account has it, and sends a link to set a new
-// password when the server can send email.
+// password when the server can send email. Where the server has a Google
+// client ID, "Sign in with Google" sits under Enter (and makes the account the
+// first time).
 
 export default function SkyGate({ onSignedIn, leaving }) {
   const { t } = useLang()
@@ -20,6 +23,7 @@ export default function SkyGate({ onSignedIn, leaving }) {
   const [sent, setSent] = useState(null) // the forgotten-password answer
   const [canReset, setCanReset] = useState(false)
   useEffect(() => { getAuthConfig().then(c => setCanReset(!!c?.password_reset)) }, [])
+  const withGoogle = !!useGoogleClientId()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -99,6 +103,19 @@ export default function SkyGate({ onSignedIn, leaving }) {
       if (mode === 'code' && err.status === 401 && /too long/i.test(err.en || err.message)) {
         setMode('signin'); setMfa(null); setPassword('')
       }
+      setError(err.message)
+      setBusy(false)
+    }
+  }
+
+  async function google(credential) {
+    if (busy) return
+    setError(null); setBusy(true)
+    try {
+      const s = await signInGoogle(credential)
+      if (s?.mfa_required) { setMfa(s.mfa_token); setCode(''); setMode('code'); setBusy(false); return }
+      onSignedIn?.(s)
+    } catch (err) {
       setError(err.message)
       setBusy(false)
     }
@@ -200,9 +217,13 @@ export default function SkyGate({ onSignedIn, leaving }) {
             ? t('Signing in…', 'உள்நுழைகிறது…')
             : registering ? t('Create account and enter', 'கணக்கை உருவாக்கி உள்ளே செல்') : t('Enter', 'உள்ளே செல்')}</span>
         </button>
-        {registering && (
+        <GoogleButton onCredential={google} text={registering ? 'signup_with' : 'signin_with'} className="sky-google"
+          lead={<p className="sky-or" aria-hidden="true"><span>{t('or', 'அல்லது')}</span></p>} />
+        {(registering || withGoogle) && (
           <p className="sky-consent">
-            {t('By creating an account you agree to the ', 'கணக்கை உருவாக்குவதன் மூலம் ')}
+            {registering
+              ? t('By creating an account you agree to the ', 'கணக்கை உருவாக்குவதன் மூலம் ')
+              : t('New here? Signing in with Google makes your account, and you agree to the ', 'புதியவரா? Google மூலம் உள்நுழைந்தால் உங்கள் கணக்கு உருவாகும்; அதன் மூலம் ')}
             <a href={LEGAL.terms} target="_blank" rel="noopener">{t('terms of use', 'பயன்பாட்டு விதிமுறைகளையும்')}</a>
             {t(' and the ', ' ')}
             <a href={LEGAL.privacy} target="_blank" rel="noopener">{t('privacy notice', 'தனியுரிமை அறிவிப்பையும்')}</a>

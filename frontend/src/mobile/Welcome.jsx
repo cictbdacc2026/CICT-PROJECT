@@ -1,14 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useLang } from '../i18n'
-import { forgotPassword, getAuthConfig, register, signIn, signInCode } from '../auth'
+import { forgotPassword, getAuthConfig, register, signIn, signInCode, signInGoogle } from '../auth'
 import { LEGAL } from '../account/legal'
+import GoogleButton, { useGoogleClientId } from '../account/GoogleButton'
 import { SITE } from '../site'
 import { useSlow } from '../useSlow'
 import { useBackStep } from './back'
 import { ActionBar, FlowBar, Icon, TopBar } from './ui'
 
 // Before signing in: what the system does, in three steps, and the two ways in.
-// Signing in (or creating an account) is a screen of its own over this one.
+// Signing in (or creating an account) is a screen of its own over this one,
+// with "Continue with Google" at its top where the server offers it.
 
 // The idea of the system, drawn flat: a carved slab in the camera's frame, one
 // of its lines chosen. Its words are those of a typical secular record ("in
@@ -38,6 +40,7 @@ function AuthScreen({ initial, onClose }) {
   const [sent, setSent] = useState(null)
   const [canReset, setCanReset] = useState(false)
   useEffect(() => { getAuthConfig().then(c => setCanReset(!!c?.password_reset)) }, [])
+  const withGoogle = !!useGoogleClientId()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -79,6 +82,18 @@ function AuthScreen({ initial, onClose }) {
   const asking = mode === 'code'
   const forgot = mode === 'forgot'
   const backToSignIn = () => { setMode('signin'); setMfa(null); setCode('') }
+  async function google(credential) {
+    if (busy) return
+    setError(null); setBad(null); setBusy(true)
+    try {
+      const s = await signInGoogle(credential)
+      if (s?.mfa_required) { setMfa(s.mfa_token); setCode(''); setMode('code'); setBusy(false) }
+      // otherwise the session changes: the signed-in screens take over from here
+    } catch (err) {
+      setError(err.message)
+      setBusy(false)
+    }
+  }
   async function submit(e) {
     e.preventDefault()
     if (busy) return
@@ -170,6 +185,9 @@ function AuthScreen({ initial, onClose }) {
             : t('Welcome back. Sign in to read and to see your readings.', 'மீண்டும் வரவேற்கிறோம். படிக்கவும், உங்கள் முடிவுகளைப் பார்க்கவும் உள்நுழையுங்கள்.')}
         </p>
 
+        <GoogleButton onCredential={google} text={registering ? 'signup_with' : 'continue_with'} className="g-signin m-google"
+          after={<p className="m-or" aria-hidden="true"><span>{t('or with your email', 'அல்லது மின்னஞ்சல் மூலம்')}</span></p>} />
+
         {registering && (
           <div className="m-field">
             <label htmlFor={`${ids}-name`}>{t('Name', 'பெயர்')}</label>
@@ -209,9 +227,11 @@ function AuthScreen({ initial, onClose }) {
             ? (registering ? t('Creating your account…', 'கணக்கு உருவாகிறது…') : t('Signing in…', 'உள்நுழைகிறது…'))
             : (registering ? t('Create account', 'கணக்கை உருவாக்கு') : t('Sign in', 'உள்நுழை'))}
         </button>
-        {registering && (
+        {(registering || withGoogle) && (
           <p className="m-auth-consent">
-            {t('By creating an account you agree to the ', 'கணக்கை உருவாக்குவதன் மூலம் ')}
+            {registering
+              ? t('By creating an account you agree to the ', 'கணக்கை உருவாக்குவதன் மூலம் ')
+              : t('New here? Continuing with Google makes your account, and you agree to the ', 'புதியவரா? Google மூலம் தொடர்ந்தால் உங்கள் கணக்கு உருவாகும்; அதன் மூலம் ')}
             <a className="m-link" href={LEGAL.terms} target="_blank" rel="noopener">{t('terms of use', 'பயன்பாட்டு விதிமுறைகளையும்')}</a>
             {t(' and the ', ' ')}
             <a className="m-link" href={LEGAL.privacy} target="_blank" rel="noopener">{t('privacy notice', 'தனியுரிமை அறிவிப்பையும்')}</a>

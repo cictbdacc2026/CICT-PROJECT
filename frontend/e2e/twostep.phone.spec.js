@@ -4,7 +4,7 @@ import { test, expect, api, json, READER, expectNoSidewaysScroll } from './site.
 
 for (const lang of ['en', 'ta']) {
   test.describe(lang === 'ta' ? 'in Tamil' : 'in English', () => {
-    test.use({ lang, user: READER })
+    test.use({ lang, user: READER, site: 'simple' })
 
     test('a reader turns on two-step sign-in and keeps the recovery codes', async ({ page }) => {
       const qr = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21"><rect width="7" height="7"/><rect x="14" width="7" height="7"/><rect y="14" width="7" height="7"/></svg>'

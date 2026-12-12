@@ -1,7 +1,11 @@
-import { test, expect, api, json, READER, expectNoSidewaysScroll, samplePhoto } from './site.js'
+import { test, expect, api, json, READER, expectNoSidewaysScroll, samplePhoto, GOOGLE_TOKEN, standInGoogle } from './site.js'
 
-// The phone site (also run at 320 px wide): sign-in with a forgotten password and
-// the authenticator code, the account tab, and the report form under a reading.
+// The phone site, kept as a backup to the temple site on phones (also run at
+// 320 px wide): sign-in with a forgotten password and the authenticator code,
+// the account tab, the photo guide before the camera, the choice of what to
+// read, and the report form under a reading.
+
+test.use({ site: 'simple' })
 
 for (const lang of ['en', 'ta']) {
   test.describe(lang === 'ta' ? 'in Tamil' : 'in English', () => {
@@ -111,7 +115,14 @@ test.describe('signed in', () => {
 
     await page.goto('/')
     await page.locator('input[type=file]:not([capture])').setInputFiles(await samplePhoto(page))
-    await expect(page.locator('.m-seg')).toBeVisible()
+    // once the lines are found, a sheet asks what to read
+    const sheet = page.locator('.m-sheet')
+    await expect(sheet).toContainText('What would you like to read?')
+    await expect(sheet).toContainText('3 lines found')
+    await expectNoSidewaysScroll(page)
+    await sheet.locator('.m-option').first().click()
+    await expect(sheet).toHaveCount(0)
+    await expect(page.locator('.m-seg [aria-checked=true]')).toContainText('Lines')
     await page.locator('.m-chip').nth(1).click()
     await page.locator('.m-actionbar button', { hasText: 'Start' }).click()
     await expect(page.locator('.m-result')).toBeVisible()
@@ -131,3 +142,56 @@ test.describe('signed in', () => {
     await expectNoSidewaysScroll(page)
   })
 })
+
+test.describe('the camera', () => {
+  test.use({ user: READER })
+
+  test('a guide to photographing the stone comes first, then the camera', async ({ page }) => {
+    await page.goto('/')
+    const take = page.locator('.m-start-actions .m-btn--primary')
+    await take.click()
+    const sheet = page.locator('.m-sheet[role=dialog]')
+    await expect(sheet).toContainText('How to photograph an inscription')
+    await expect(sheet.locator('.m-guide-tips li')).toHaveCount(4)
+    await expect(sheet.locator('.m-guide-go')).toBeFocused()
+    await expectNoSidewaysScroll(page)
+    // the whole sheet is on the screen, its buttons in reach (once it has risen)
+    await sheet.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)))
+    const box = await sheet.boundingBox()
+    const view = page.viewportSize()
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height).toBeLessThanOrEqual(view.height + 1)
+
+    await sheet.locator('.m-sheet-actions .m-btn').first().click() // Cancel
+    await expect(sheet).toHaveCount(0)
+    await expect(take).toBeFocused()
+
+    // Back closes it too
+    await take.click()
+    await expect(sheet).toBeVisible()
+    await page.goBack()
+    await expect(sheet).toHaveCount(0)
+
+    await take.click()
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), sheet.locator('.m-guide-go').click()])
+    expect(await chooser.element().getAttribute('capture')).toBe('environment')
+    await expect(sheet).toHaveCount(0)
+  })
+})
+
+test('continue with Google, at the top of the sign-in screen', async ({ page }) => {
+  let sent = null
+  await standInGoogle(page)
+  await page.route(api('auth/google'), r => { sent = JSON.parse(r.request().postData()); return json(r, 200, { token: 'stand-in-g', user: { ...READER, google: true } }) })
+  await page.goto('/')
+  await page.locator('.m-actionbar button', { hasText: /^Sign in$/ }).click()
+  const form = page.locator('.m-auth-form')
+  const button = form.locator('.m-google .stand-in-google')
+  await expect(button).toHaveAttribute('data-text', 'continue_with')
+  await expect(form.locator('.m-or')).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await button.click()
+  expect(sent).toEqual({ credential: GOOGLE_TOKEN })
+  await expect(page.locator('.m-tabbar')).toBeVisible()
+})
+

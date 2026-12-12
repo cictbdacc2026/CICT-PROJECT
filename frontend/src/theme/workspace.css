@@ -300,6 +300,8 @@
 .wsp-btn-icon { flex: none; width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .wsp-drop-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 0.9rem; }
 .wsp-drop-actions .wsp-btn { min-width: 11rem; }
+/* on a phone or tablet: the camera first */
+.wsp-drop-actions.is-handheld .wsp-btn--primary { order: -1; }
 .wsp-file-actions { display: inline-flex; flex-wrap: wrap; gap: 0.3rem 1rem; }
 .wsp-cam { width: min(52rem, 100%); padding: 1.35rem; }
 .wsp-cam .wsp-dialog-head { margin-bottom: 1rem; }

@@ -23,7 +23,7 @@ os.environ["JWT_SECRET"] = "test-only-secret-" + "x" * 40
 os.environ["ADMIN_EMAIL"] = "owner@example.test"
 os.environ["ADMIN_PASSWORD"] = "Owner-pass-2026"
 os.environ["ADMIN_NAME"] = "Owner"
-for name in ("SMTP_HOST", "SMTP_FROM", "APP_URL", "ADMIN_RESET_2FA", "SENTRY_DSN"):
+for name in ("SMTP_HOST", "SMTP_FROM", "APP_URL", "ADMIN_RESET_2FA", "SENTRY_DSN", "GOOGLE_CLIENT_ID"):
     os.environ.pop(name, None)
 
 import db  # noqa: E402

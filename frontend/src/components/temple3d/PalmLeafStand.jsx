@@ -4,63 +4,75 @@ import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { makeCanvas, canvasTexture } from './canvasArt'
 import { STAND, STAND_OPEN, span } from './path'
-import { useTeak } from './materials'
+import { useTeak, brass } from './materials'
 import { woodPiece } from './Door'
 import { boxUV } from './models'
 import { aniso } from './device'
 
 // A palm-leaf manuscript (ஓலைச்சுவடி) on a scholar's reading stand in the
-// hall: a plain teak lectern with a shelf, a second manuscript tied shut on
-// it, and the iron stylus that cut the letters laid by the leaves. Ten leaves
-// of the Tirukkural lie between two wooden covers on the sloping board, a cord
-// through one string hole and wound round the bundle. As the visitor comes up
-// to it (STAND_OPEN) the cord slips off, the top cover swings away about the
-// cord, and the leaves fan out from under the first, which holds verse 1. The
-// leaves' fibres, stains and incised, soot-filled letters and the covers are
-// painted on canvases once.
+// hall, as old libraries of the Tamil country kept them: a plain teak
+// lectern, a madder-red cotton cloth spread on its sloping board (bundles
+// were kept wrapped in red cloth) and spilling over its edge, the bundle on
+// the cloth between two wooden covers with a cord through one string hole
+// wound round it, and the iron stylus that cut the letters laid by the leaves.
+// On the shelf below, a second bundle tied shut and the small brass bowl of
+// lampblack, with its cotton dauber, that is rubbed into the cut letters to
+// blacken them. The leaves carry two chapters of the Tirukkural, on learning
+// and on knowledge (கல்வி, அறிவுடைமை).
+// As the visitor comes up to it (STAND_OPEN) the cord slips off, the top cover
+// is lifted away and laid in front, and the leaves fan out from under the
+// first. Each leaf is cut from a painted atlas: its honey-coloured face with
+// its fibres and veins, its oxidised edges, chipped ends and string holes,
+// and five lines of small incised letters filled with lampblack, which the
+// light picks out from the side (a height map of the same cuts and fibres).
+// Each leaf curls a little, as dried palm leaf does.
 
 // ── Sizes (metres) ───────────────────────────────────────────────────────
-const LEAF = { l: 0.6, w: 0.056, t: 0.0014, gap: 0.0017, r: 0.016, hole: 0.0036, holeX: 0.205 }
-const COVER = { l: 0.62, w: 0.064, t: 0.0095 }
+const LEAF = { l: 0.6, w: 0.05, t: 0.0003, gap: 0.0014, hole: 0.0034, holeX: 0.205 }
+const COVER = { l: 0.62, w: 0.058, t: 0.0095 }
 const N = 10 // leaves
 const STEP = 0.062 // fan angle between leaves (radians)
 const { board: B } = STAND
-const CLOTH = B.t + 0.0004 // where the bottom cover lies on the board
+const CLOTH = B.t + 0.0032 // the cloth's top: where the bottom cover lies
 const BUNDLE = { x: 0.01, z: 0.115 } // the closed bundle's middle on the board
 const PIVOT = new THREE.Vector3(BUNDLE.x - LEAF.holeX, 0, BUNDLE.z) // the cord's hole: the fan turns about it
-const leafY = i => CLOTH + COVER.t + 0.0002 + (N - 1 - i) * LEAF.gap // leaf 0 on top
-const coverY = CLOTH + COVER.t + N * LEAF.gap
-// where the top cover is laid once it is taken off: on the board, in front
+const leafY = i => CLOTH + COVER.t + 0.0004 + (N - 1 - i) * LEAF.gap // leaf 0 on top
+const coverY = CLOTH + COVER.t + N * LEAF.gap + 0.0004
+// where the top cover is laid once it is taken off: on the cloth, in front
 // of the leaves and clear of the cord and the stylus (offsets from the pivot)
 const COVER_REST = { x: 0.035, z: 0.078 }
 
-// The first chapter of the Tirukkural on the first leaf and the second
-// chapter running on, as a scribe would copy them, each couplet numbered in
-// Tamil numerals.
-const KURAL = [
-  'அகர முதல எழுத்தெல்லாம் ஆதி / பகவன் முதற்றே உலகு',
-  'கற்றதனால் ஆய பயனென்கொல் வாலறிவன் / நற்றாள் தொழாஅர் எனின்',
-  'மலர்மிசை ஏகினான் மாணடி சேர்ந்தார் / நிலமிசை நீடுவாழ் வார்',
-  'வேண்டுதல் வேண்டாமை இலானடி சேர்ந்தார்க்கு / யாண்டும் இடும்பை இல',
-  'இருள்சேர் இருவினையும் சேரா இறைவன் / பொருள்சேர் புகழ்புரிந்தார் மாட்டு',
-  'பொறிவாயில் ஐந்தவித்தான் பொய்தீர் ஒழுக்க / நெறிநின்றார் நீடுவாழ் வார்',
-  'தனக்குவமை இல்லாதான் தாள்சேர்ந்தார்க் கல்லால் / மனக்கவலை மாற்றல் அரிது',
-  'அறவாழி அந்தணன் தாள்சேர்ந்தார்க் கல்லால் / பிறவாழி நீந்தல் அரிது',
-  'கோளில் பொறியின் குணமிலவே எண்குணத்தான் / தாளை வணங்காத் தலை',
-  'பிறவிப் பெருங்கடல் நீந்துவர் நீந்தார் / இறைவன் அடிசேரா தார்',
-  'வான்நின்று உலகம் வழங்கி வருதலான் / தான்அமிழ்தம் என்றுணரற் பாற்று',
-  'துப்பார்க்குத் துப்பாய துப்பாக்கித் துப்பார்க்குத் / துப்பாய தூஉம் மழை',
-  'விண்இன்று பொய்ப்பின் விரிநீர் வியனுலகத்து / உள்நின்று உடற்றும் பசி',
-  'ஏரின் உழாஅர் உழவர் புயலென்னும் / வாரி வளங்குன்றிக் கால்',
-  'கெடுப்பதூஉம் கெட்டார்க்குச் சார்வாய்மற் றாங்கே / எடுப்பதூஉம் எல்லாம் மழை',
-  'விசும்பின் துளிவீழின் அல்லால்மற் றாங்கே / பசும்புல் தலைகாண்பு அரிது',
-  'நெடுங்கடலும் தன்நீர்மை குன்றும் தடிந்தெழிலி / தான்நல்கா தாகி விடின்',
-  'சிறப்பொடு பூசனை செல்லாது வானம் / வறக்குமேல் வானோர்க்கும் ஈண்டு',
-  'தானம் தவம்இரண்டும் தங்கா வியனுலகம் / வானம் வழங்கா தெனின்',
-  'நீரின்று அமையாது உலகெனின் யார்யார்க்கும் / வானின்று அமையாது ஒழுக்கு',
+// The text: chapter 40 of the Tirukkural, on learning, and chapter 43, on
+// knowledge, as a scribe would copy them, each couplet closed by its number
+// in Tamil numerals. The first leaf carries 391 alone, as a title.
+const TEXT = [
+  [391, 'கற்க கசடறக் கற்பவை கற்றபின் / நிற்க அதற்குத் தக'],
+  [392, 'எண்ணென்ப ஏனை எழுத்தென்ப இவ்விரண்டும் / கண்ணென்ப வாழும் உயிர்க்கு'],
+  [393, 'கண்ணுடையர் என்பவர் கற்றோர் முகத்திரண்டு / புண்ணுடையர் கல்லா தவர்'],
+  [394, 'உவப்பத் தலைக்கூடி உள்ளப் பிரிதல் / அனைத்தே புலவர் தொழில்'],
+  [395, 'உடையார்முன் இல்லார்போல் ஏக்கற்றுங் கற்றார் / கடையரே கல்லா தவர்'],
+  [396, 'தொட்டனைத் தூறும் மணற்கேணி மாந்தர்க்குக் / கற்றனைத் தூறும் அறிவு'],
+  [397, 'யாதானும் நாடாமால் ஊராமால் என்னொருவன் / சாந்துணையுங் கல்லாத வாறு'],
+  [399, 'தாமின் புறுவது உலகின் புறக்கண்டு / காமுறுவர் கற்றறிந் தார்'],
+  [400, 'கேடில் விழுச்செல்வம் கல்வி யொருவற்கு / மாடல்ல மற்றை யவை'],
+  [0, 'அறிவுடைமை'],
+  [421, 'அறிவற்றங் காக்குங் கருவி செறுவார்க்கும் / உள்ளழிக்க லாகா அரண்'],
+  [422, 'சென்ற இடத்தால் செலவிடா தீதொரீஇ / நன்றின்பால் உய்ப்ப தறிவு'],
+  [423, 'எப்பொருள் யார்யார்வாய்க் கேட்பினும் அப்பொருள் / மெய்ப்பொருள் காண்ப தறிவு'],
+  [424, 'எண்பொருள வாகச் செலச்சொல்லித் தான்பிறர்வாய் / நுண்பொருள் காண்ப தறிவு'],
+  [425, 'உலகம் தழீஇய தொட்பம் மலர்தலும் / கூம்பலும் இல்ல தறிவு'],
+  [426, 'எவ்வ துறைவது உலகம் உலகத்தோடு / அவ்வ துறைவ தறிவு'],
+  [427, 'அறிவுடையார் ஆவ தறிவார் அறிவிலார் / அஃதறி கல்லா தவர்'],
+  [428, 'அஞ்சுவ தஞ்சாமை பேதைமை அஞ்சுவது / அஞ்சல் அறிவார் தொழில்'],
+  [429, 'எதிரதாக் காக்கும் அறிவினார்க் கில்லை / அதிர வருவதோர் நோய்'],
+  [430, 'அறிவுடையார் எல்லா முடையார் அறிவிலார் / என்னுடைய ரேனும் இலர்'],
 ]
 const DIGITS = ['', '௧', '௨', '௩', '௪', '௫', '௬', '௭', '௮', '௯']
-const tamilNumber = n => (n >= 10 ? `${n >= 20 ? DIGITS[Math.floor(n / 10)] : ''}௰${DIGITS[n % 10]}` : DIGITS[n])
+// the old Tamil numerals, with signs for ten (௰) and a hundred (௱): 392 is ௩௱௯௰௨
+const tamilNumber = n => {
+  const h = Math.floor(n / 100), t = Math.floor((n % 100) / 10), u = n % 10
+  return (h ? `${h > 1 ? DIGITS[h] : ''}௱` : '') + (t ? `${t > 1 ? DIGITS[t] : ''}௰` : '') + DIGITS[u]
+}
 
 // a small seeded random, so the leaves look the same on every visit
 function seeded(seed) {
@@ -68,161 +80,298 @@ function seeded(seed) {
   return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296)
 }
 const INK_FONT = '"Noto Sans Tamil", "Noto Serif Tamil", "Nirmala UI", sans-serif'
+const HOLES_U = [0.5 - LEAF.holeX / LEAF.l, 0.5 + LEAF.holeX / LEAF.l]
 
-// ── The leaves' canvas: one row per leaf ─────────────────────────────────
-function paintLeaf(g, W, H, rand) {
+// ── One leaf's outline in its row of the atlas ───────────────────────────
+// The long edges a little uneven, the ends cut square with rounded corners
+// and a slight swell, and on some leaves a chip out of a corner.
+function leafOutline(W, H, rand) {
+  const n = 36
+  const edge = () => 1.4 + rand() * H * 0.018
+  return {
+    W, H, n, r: H * 0.3,
+    top: Array.from({ length: n + 1 }, edge),
+    bot: Array.from({ length: n + 1 }, edge),
+    chip: [rand() < 0.22, rand() < 0.22, rand() < 0.18, rand() < 0.18], // top-right, bottom-right, bottom-left, top-left
+    swell: [H * (0.02 + rand() * 0.03), H * (0.02 + rand() * 0.03)],
+  }
+}
+function traceOutline(g, o) {
+  const { W, H, n, r, top, bot, chip, swell } = o
+  const x = i => r + ((W - 2 * r) * i) / n
+  g.beginPath()
+  g.moveTo(x(0), top[0])
+  for (let i = 1; i <= n; i++) g.lineTo(x(i), top[i])
+  if (chip[0]) { g.lineTo(W - r * 0.45, H * 0.16); g.lineTo(W - r * 0.2, H * 0.12); g.lineTo(W - 1.5, r * 1.1) } else g.quadraticCurveTo(W - 1.5, 1.5, W - 1.5, r)
+  g.quadraticCurveTo(W - 1.5 + swell[1], H / 2, W - 1.5, H - r)
+  if (chip[1]) { g.lineTo(W - r * 0.25, H * 0.86); g.lineTo(W - r * 0.5, H * 0.83); g.lineTo(x(n), H - bot[n]) } else g.quadraticCurveTo(W - 1.5, H - 1.5, x(n), H - bot[n])
+  for (let i = n - 1; i >= 0; i--) g.lineTo(x(i), H - bot[i])
+  if (chip[2]) { g.lineTo(r * 0.5, H * 0.84); g.lineTo(r * 0.22, H * 0.88); g.lineTo(1.5, H - r * 1.1) } else g.quadraticCurveTo(1.5, H - 1.5, 1.5, H - r)
+  g.quadraticCurveTo(1.5 - swell[0], H / 2, 1.5, r)
+  if (chip[3]) { g.lineTo(r * 0.3, H * 0.13); g.lineTo(r * 0.55, H * 0.17); g.lineTo(x(0), top[0]) } else g.quadraticCurveTo(1.5, 1.5, x(0), top[0])
+  g.closePath()
+}
+
+// The face: honey to pale straw, deeper towards the edges; the tone wanders
+// along the leaf; fine fibres and a few longer veins run its length (on the
+// height map too, as a faint ribbing); the edges and ends darkened by age and
+// hands; a few spots of foxing and a faint water mark.
+function paintLeaf(g, b, W, H, rand, o) {
+  const pale = [226, 202, 146], honey = [205, 160, 96]
+  const k = rand()
+  const mid = pale.map((c, i) => Math.round(c + (honey[i] - c) * k))
+  const rgb = (c, f = 1) => `rgb(${c.map(v => Math.round(v * f)).join(',')})`
   const base = g.createLinearGradient(0, 0, 0, H)
-  base.addColorStop(0, '#a27b48'); base.addColorStop(0.1, '#c9a872'); base.addColorStop(0.5, '#dcc18e')
-  base.addColorStop(0.9, '#c8a56f'); base.addColorStop(1, '#9f7845')
+  base.addColorStop(0, rgb(mid, 0.74)); base.addColorStop(0.12, rgb(mid, 0.9)); base.addColorStop(0.5, rgb(mid, 1.02))
+  base.addColorStop(0.88, rgb(mid, 0.9)); base.addColorStop(1, rgb(mid, 0.72))
   g.fillStyle = base; g.fillRect(0, 0, W, H)
-  // the tone wanders along the leaf
-  for (let i = 0; i < 9; i++) {
-    const x = rand() * W, y = rand() * H, r = H * (1.2 + rand() * 3)
+  b.fillStyle = '#808080'; b.fillRect(0, 0, W, H)
+  for (let i = 0; i < 10; i++) {
+    const x = rand() * W, y = rand() * H, r = H * (1.4 + rand() * 3.6)
     const dark = rand() < 0.6
     const grad = g.createRadialGradient(x, y, 0, x, y, r)
-    grad.addColorStop(0, dark ? `rgba(122, 82, 34, ${0.05 + rand() * 0.09})` : `rgba(255, 238, 196, ${0.05 + rand() * 0.07})`)
+    grad.addColorStop(0, dark ? `rgba(120, 78, 30, ${0.05 + rand() * 0.1})` : `rgba(255, 240, 200, ${0.05 + rand() * 0.08})`)
     grad.addColorStop(1, 'rgba(0,0,0,0)')
     g.fillStyle = grad; g.fillRect(0, 0, W, H)
   }
-  // fibres along its length
-  for (let i = 0; i < 150; i++) {
-    const y = rand() * H, a = 0.03 + rand() * 0.11, dark = rand() < 0.62
-    g.strokeStyle = dark ? `rgba(104, 68, 28, ${a})` : `rgba(255, 245, 216, ${a})`
-    g.lineWidth = (0.5 + rand() * 1.3) * (H / 192)
-    const x0 = rand() * W * 0.4, x1 = x0 + W * (0.3 + rand() * 0.7)
-    g.beginPath(); g.moveTo(x0, y)
-    g.bezierCurveTo(x0 + (x1 - x0) / 3, y + (rand() - 0.5) * 3, x0 + (2 * (x1 - x0)) / 3, y + (rand() - 0.5) * 3, x1, y + (rand() - 0.5) * 2)
-    g.stroke()
+  const s = H / 170 // line widths were tuned on a row 170 px high
+  // fibres: short, many, the leaf's grain
+  for (let i = 0; i < 220; i++) {
+    const y = rand() * H, a = 0.03 + rand() * 0.1, dark = rand() < 0.6
+    const x0 = rand() * W * 0.5, x1 = x0 + W * (0.2 + rand() * 0.8)
+    const lw = (0.4 + rand() * 1.1) * s, dy = (rand() - 0.5) * 2.5
+    for (const [ctx, col] of [[g, dark ? `rgba(98, 62, 24, ${a})` : `rgba(255, 246, 220, ${a})`], [b, dark ? `rgba(80,80,80,${a * 1.6})` : `rgba(176,176,176,${a * 1.6})`]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = lw
+      ctx.beginPath(); ctx.moveTo(x0, y); ctx.bezierCurveTo(x0 + (x1 - x0) / 3, y + dy, x0 + (2 * (x1 - x0)) / 3, y - dy, x1, y + dy * 0.5); ctx.stroke()
+    }
+  }
+  // veins: long, faint, nearly parallel
+  for (let i = 0; i < 9; i++) {
+    const y = H * (0.08 + 0.84 * (i + rand() * 0.6) / 9)
+    for (const [ctx, col, lw] of [[g, 'rgba(110, 72, 30, 0.1)', 1.6 * s], [g, 'rgba(255, 244, 214, 0.08)', 1 * s], [b, 'rgba(60,60,60,0.2)', 2.2 * s]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = lw
+      ctx.beginPath()
+      for (let x = 0; x <= W; x += W / 24) ctx.lineTo(x, y + Math.sin(x * 0.004 + i) * 1.2 * s + (ctx === g && lw < 1.5 * s ? 1.4 * s : 0))
+      ctx.stroke()
+    }
   }
   // browner ends, from handling
-  for (const [x0, x1] of [[0, W * 0.08], [W, W * 0.92]]) {
+  for (const [x0, x1] of [[0, W * 0.09], [W, W * 0.91]]) {
     const grad = g.createLinearGradient(x0, 0, x1, 0)
-    grad.addColorStop(0, 'rgba(86, 52, 18, 0.5)'); grad.addColorStop(1, 'rgba(86, 52, 18, 0)')
+    grad.addColorStop(0, 'rgba(84, 50, 16, 0.55)'); grad.addColorStop(1, 'rgba(84, 50, 16, 0)')
     g.fillStyle = grad; g.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), H)
   }
-  // foxing: small dark spots, a few faint water marks
-  for (let i = 0; i < 16; i++) {
-    const x = rand() * W, y = rand() * H, r = (0.6 + rand() * 2.6) * (H / 192)
+  // foxing and a water mark
+  for (let i = 0; i < 18; i++) {
+    const x = rand() * W, y = rand() * H, r = (0.6 + rand() * 2.4) * s
     g.fillStyle = `rgba(70, 40, 14, ${0.12 + rand() * 0.3})`
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill()
   }
-  for (let i = 0; i < 2; i++) {
-    const x = rand() * W, y = rand() * H, r = H * (0.25 + rand() * 0.4)
-    g.strokeStyle = `rgba(110, 72, 30, ${0.08 + rand() * 0.06})`; g.lineWidth = 1.2 * (H / 192)
-    g.beginPath(); g.ellipse(x, y, r * 1.6, r, 0, 0, Math.PI * 2); g.stroke()
+  if (rand() < 0.6) {
+    const x = rand() * W, y = rand() * H, r = H * (0.3 + rand() * 0.4)
+    g.strokeStyle = `rgba(110, 70, 28, ${0.08 + rand() * 0.06})`; g.lineWidth = 1.4 * s
+    g.beginPath(); g.ellipse(x, y, r * 1.8, r, 0, 0, Math.PI * 2); g.stroke()
   }
+  // the edges, darkened by air and hands: a wide soft band, then a thin dark rim
+  traceOutline(g, o)
+  g.strokeStyle = 'rgba(96, 58, 22, 0.32)'; g.lineWidth = H * 0.1; g.stroke()
+  g.strokeStyle = 'rgba(66, 38, 12, 0.6)'; g.lineWidth = H * 0.028; g.stroke()
   // worn, darker rims round the string holes
-  for (const u of [0.5 - LEAF.holeX / LEAF.l, 0.5 + LEAF.holeX / LEAF.l]) {
-    const grad = g.createRadialGradient(u * W, H / 2, 0, u * W, H / 2, H * 0.17)
-    grad.addColorStop(0, 'rgba(60, 34, 12, 0.7)'); grad.addColorStop(1, 'rgba(60, 34, 12, 0)')
-    g.fillStyle = grad; g.fillRect(u * W - H * 0.2, H * 0.3, H * 0.4, H * 0.4)
+  for (const u of HOLES_U) {
+    const grad = g.createRadialGradient(u * W, H / 2, 0, u * W, H / 2, H * 0.2)
+    grad.addColorStop(0, 'rgba(58, 32, 10, 0.75)'); grad.addColorStop(1, 'rgba(58, 32, 10, 0)')
+    g.fillStyle = grad; g.fillRect(u * W - H * 0.22, H * 0.28, H * 0.44, H * 0.44)
   }
 }
 
-// Words flowed along the leaf's lines, round the two string holes; '/' ends a
-// line. Each word is incised: a pale lip under the groove, soot in it.
-function inscribe(g, W, H, rand, words, lines, size) {
-  const holes = [0.5 - LEAF.holeX / LEAF.l, 0.5 + LEAF.holeX / LEAF.l].map(u => u * W)
-  const clear = H * 0.34
-  const segs = [[W * 0.045, holes[0] - clear], [holes[0] + clear, holes[1] - clear], [holes[1] + clear, W * 0.965]]
-  const ys = Array.from({ length: lines }, (_, i) => H * (lines === 2 ? 0.33 + i * 0.36 : 0.24 + i * 0.26))
-  g.font = `500 ${size}px ${INK_FONT}`
-  g.textBaseline = 'middle'
-  const space = size * 0.32
-  let li = 0, si = 0, x = segs[0][0]
+// One word, cut and inked: on the face a soft grey of lampblack rubbed round
+// the cut, then the letters dark in it (a few worn paler); on the height map
+// the cut as a groove with a slight lip below it.
+function inkWord(g, b, w, x, y, size, rand, alpha = 1) {
+  const rot = (rand() - 0.5) * 0.02
+  const worn = rand() < 0.1 ? 0.6 : 1
+  g.save(); g.translate(x, y); g.rotate(rot)
+  g.shadowColor = `rgba(40, 24, 10, ${0.35 * alpha * worn})`; g.shadowBlur = size * 0.3
+  g.fillStyle = `rgba(40, 24, 10, ${0.22 * alpha * worn})`; g.fillText(w, 0, 0)
+  g.shadowBlur = 0; g.shadowColor = 'transparent'
+  g.fillStyle = `rgba(255, 238, 200, ${0.22 * alpha})`; g.fillText(w, size * 0.02, size * 0.05)
+  g.fillStyle = `rgba(26, 15, 6, ${(0.82 + rand() * 0.14) * alpha * worn})`; g.fillText(w, 0, 0)
+  g.restore()
+  b.save(); b.translate(x, y); b.rotate(rot)
+  b.fillStyle = 'rgba(190,190,190,0.7)'; b.fillText(w, 0, size * 0.06)
+  b.fillStyle = 'rgba(30,30,30,0.95)'; b.fillText(w, 0, 0)
+  b.restore()
+}
+
+// Words flowed along a leaf's lines, round its two string holes; '/' ends a
+// line. Returns how many of `words` it placed.
+function inscribe(g, b, W, H, rand, words, lines, size) {
+  const holes = HOLES_U.map(u => u * W)
+  const clear = H * 0.26
+  const segs = [[W * 0.045, holes[0] - clear], [holes[0] + clear, holes[1] - clear], [holes[1] + clear, W * 0.962]]
+  const ys = Array.from({ length: lines }, (_, i) => H * (0.5 + (i - (lines - 1) / 2) * (0.7 / lines)))
+  for (const ctx of [g, b]) { ctx.font = `500 ${size}px ${INK_FONT}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left' }
+  const space = size * 0.3
+  let li = 0, si = 0, x = segs[0][0], n = 0
   const next = () => { si++; if (si >= segs.length) { si = 0; li++ } x = segs[si][0] }
   for (const w of words) {
     if (li >= lines) break
-    if (w === '/') { si = segs.length - 1; next(); continue }
+    if (w === '/') { n++; continue }
     const ww = g.measureText(w).width
     let guard = 0
     while (li < lines && x + ww > segs[si][1] && guard++ < 6) next()
     if (li >= lines) break
-    const y = ys[li] + (rand() - 0.5) * size * 0.06
-    g.save(); g.translate(x, y); g.rotate((rand() - 0.5) * 0.018)
-    g.fillStyle = 'rgba(255, 240, 205, 0.32)'; g.fillText(w, size * 0.02, size * 0.045)
-    g.fillStyle = `rgba(32, 20, 9, ${0.8 + rand() * 0.15})`; g.fillText(w, 0, 0)
-    g.restore()
+    inkWord(g, b, w, x, ys[li] + (rand() - 0.5) * size * 0.08, size, rand)
     x += ww + space
+    n++
+  }
+  return n
+}
+
+// a small eight-petalled flower, as scribes set at a title
+function rosette(g, b, cx, cy, r) {
+  for (const [ctx, col, lw] of [[g, 'rgba(30, 18, 8, 0.85)', r * 0.12], [b, 'rgba(30,30,30,0.9)', r * 0.14]]) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2
+      ctx.beginPath(); ctx.ellipse(cx + Math.cos(a) * r * 0.55, cy + Math.sin(a) * r * 0.55, r * 0.45, r * 0.18, a, 0, Math.PI * 2); ctx.stroke()
+    }
+    ctx.beginPath(); ctx.arc(cx, cy, r * 0.16, 0, Math.PI * 2); ctx.stroke()
   }
 }
 
-// The first leaf carries verse 1 alone, as a title: its two lines set
-// between the string holes and centred there, as large as they fit, so the
-// verse begins after the hole and nothing stands outside it.
-function inscribeTitle(g, W, H, rand, lines, size) {
-  const holes = [0.5 - LEAF.holeX / LEAF.l, 0.5 + LEAF.holeX / LEAF.l].map(u => u * W)
-  const clear = H * 0.42
+// The first leaf: verse 391 alone, as a title, its two lines set between the
+// string holes, as large as they fit, with a flower in each outer panel.
+function inscribeTitle(g, b, W, H, rand, lines, size) {
+  const holes = HOLES_U.map(u => u * W)
+  const clear = H * 0.4
   const x0 = holes[0] + clear, x1 = holes[1] - clear
-  g.textBaseline = 'middle'
   let s = size
-  for (let k = 0; k < 12; k++) {
+  for (let k = 0; k < 14; k++) {
     g.font = `500 ${s}px ${INK_FONT}`
-    if (Math.max(...lines.map(l => g.measureText(l).width)) <= (x1 - x0) * 0.96) break
+    if (Math.max(...lines.map(l => g.measureText(l).width)) <= (x1 - x0) * 0.95) break
     s *= 0.94
   }
-  const ys = lines.map((_, i) => H * (0.33 + i * 0.36))
+  for (const ctx of [g, b]) { ctx.font = `500 ${s}px ${INK_FONT}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left' }
   lines.forEach((l, i) => {
     const w = g.measureText(l).width
-    const x = (x0 + x1) / 2 - w / 2, y = ys[i] + (rand() - 0.5) * s * 0.05
-    g.save(); g.translate(x, y); g.rotate((rand() - 0.5) * 0.01)
-    g.fillStyle = 'rgba(255, 240, 205, 0.32)'; g.fillText(l, s * 0.02, s * 0.045)
-    g.fillStyle = 'rgba(32, 20, 9, 0.9)'; g.fillText(l, 0, 0)
-    g.restore()
+    inkWord(g, b, l, (x0 + x1) / 2 - w / 2, H * (0.33 + i * 0.36), s, rand)
   })
+  rosette(g, b, (W * 0.05 + holes[0] - H * 0.3) / 2, H / 2, H * 0.22)
+  rosette(g, b, (holes[1] + H * 0.3 + W * 0.95) / 2, H / 2, H * 0.22)
 }
 
+// The atlas: one row per leaf, its face (with transparency round the leaf
+// and in its holes) and its height map.
 function leafAtlas(W) {
   const rowH = Math.round(W * LEAF.w / LEAF.l)
   const c = makeCanvas(W, rowH * N), g = c.getContext('2d')
-  // the running text for leaves 1…N-1: couplets 2 onwards, numbered
-  const run = KURAL.slice(1).flatMap((k, i) => [...k.replace(' / ', ' ').split(' '), tamilNumber(i + 2)])
+  const bc = makeCanvas(W, rowH * N), b = bc.getContext('2d')
+  // the running text for leaves 2…N: the couplets after the first, numbered
+  const run = TEXT.slice(1).flatMap(([n, k]) => (n ? [...k.split(' '), tamilNumber(n)] : [k]))
   let at = 0
   for (let i = 0; i < N; i++) {
     const rand = seeded(17 + i * 101)
-    g.save(); g.translate(0, i * rowH)
-    g.beginPath(); g.rect(0, 0, W, rowH); g.clip()
-    paintLeaf(g, W, rowH, rand)
+    const o = leafOutline(W, rowH, rand)
+    for (const ctx of [g, b]) { ctx.save(); ctx.translate(0, i * rowH); traceOutline(ctx, o); ctx.clip() }
+    paintLeaf(g, b, W, rowH, rand, o)
     // the leaf's number in the margin, as scribes kept their place (the
     // title leaf on top is left clean)
     if (i > 0) {
       g.save(); g.translate(W * 0.022, rowH / 2); g.rotate(-Math.PI / 2)
-      g.font = `500 ${rowH * 0.17}px ${INK_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'
-      g.fillStyle = 'rgba(40, 24, 10, 0.75)'; g.fillText(tamilNumber(i + 1), 0, 0)
+      g.font = `500 ${rowH * 0.15}px ${INK_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'
+      g.fillStyle = 'rgba(40, 24, 10, 0.78)'; g.fillText(tamilNumber(i + 1), 0, 0)
       g.restore()
     }
-    g.textAlign = 'left'
     if (i === 0) {
-      const [l1, l2] = KURAL[0].split(' / ')
-      inscribeTitle(g, W, rowH, rand, [l1, `${l2} ${tamilNumber(1)}`], rowH * 0.25)
+      const [l1, l2] = TEXT[0][1].split(' / ')
+      inscribeTitle(g, b, W, rowH, rand, [l1, `${l2} ${tamilNumber(TEXT[0][0])}`], rowH * 0.22)
     } else {
-      const words = run.slice(at, at + 40)
-      inscribe(g, W, rowH, rand, words, 3, rowH * 0.18)
-      // as many words as fitted: measure again to know where the next leaf goes on
-      at += fittedCount(g, W, rowH, words, 3, rowH * 0.18)
+      at += inscribe(g, b, W, rowH, rand, run.slice(at, at + 60), 5, rowH * 0.105)
       if (at >= run.length) at = 0
     }
+    g.restore(); b.restore()
+    // the string holes, punched through
+    g.save(); g.globalCompositeOperation = 'destination-out'
+    for (const u of HOLES_U) { g.beginPath(); g.arc(u * W, i * rowH + rowH / 2, (LEAF.hole / LEAF.l) * W, 0, Math.PI * 2); g.fill() }
     g.restore()
   }
-  return { canvas: c, rowH }
+  return { canvas: c, bump: bc }
 }
 
-// how many words of `words` inscribe() places in `lines` lines
-function fittedCount(g, W, H, words, lines, size) {
-  const holes = [0.5 - LEAF.holeX / LEAF.l, 0.5 + LEAF.holeX / LEAF.l].map(u => u * W)
-  const clear = H * 0.34
-  const segs = [[W * 0.045, holes[0] - clear], [holes[0] + clear, holes[1] - clear], [holes[1] + clear, W * 0.965]]
-  g.font = `500 ${size}px ${INK_FONT}`
-  const space = size * 0.32
-  let li = 0, si = 0, x = segs[0][0], n = 0
-  for (const w of words) {
-    const ww = g.measureText(w).width
-    let guard = 0
-    while (li < lines && x + ww > segs[si][1] && guard++ < 6) { si++; if (si >= segs.length) { si = 0; li++ } x = segs[si][0] }
-    if (li >= lines) break
-    x += ww + space; n++
+// ── The cloth ────────────────────────────────────────────────────────────
+// Handloom cotton dyed with madder: a fine uneven weave, faded in patches and
+// along the folds it was kept in, and along each long edge a narrow woven
+// border, two thin ochre lines with a dark one between and a row of small
+// lozenges. u runs across the board, v up it.
+function clothCanvas(W, H) {
+  const c = makeCanvas(W, H), g = c.getContext('2d'), rand = seeded(907)
+  g.fillStyle = '#7a1c13'; g.fillRect(0, 0, W, H)
+  for (let i = 0; i < 34; i++) {
+    const x = rand() * W, y = rand() * H, r = H * (0.12 + rand() * 0.45), light = rand() < 0.5
+    const grad = g.createRadialGradient(x, y, 0, x, y, r)
+    grad.addColorStop(0, light ? `rgba(176, 74, 50, ${0.06 + rand() * 0.12})` : `rgba(52, 8, 5, ${0.08 + rand() * 0.14})`)
+    grad.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = grad; g.fillRect(0, 0, W, H)
   }
-  return n
+  // the weave: warp and weft, each thread a little different, some slubs
+  const px = W / 1024
+  for (let y = 0; y < H; y += 2 * px) { g.fillStyle = `rgba(${rand() < 0.5 ? '36,5,3' : '210,110,86'}, ${0.04 + rand() * 0.09})`; g.fillRect(0, y, W, px) }
+  for (let x = 0; x < W; x += 2 * px) { g.fillStyle = `rgba(${rand() < 0.5 ? '36,5,3' : '210,110,86'}, ${0.03 + rand() * 0.07})`; g.fillRect(x, 0, px, H) }
+  for (let i = 0; i < 160; i++) {
+    g.fillStyle = `rgba(${rand() < 0.5 ? '40,6,4' : '200,104,80'}, ${0.12 + rand() * 0.16})`
+    g.fillRect(rand() * W, rand() * H, (6 + rand() * 30) * px, px * 1.2)
+  }
+  // the borders: narrow, a little in from each long edge
+  for (const top of [true, false]) {
+    const h = H * 0.06, y0 = top ? H * 0.035 : H - H * 0.035 - h
+    const stripe = (f, t, col) => { g.fillStyle = col; g.fillRect(0, y0 + h * f, W, h * t) }
+    stripe(0, 1, 'rgba(58, 10, 6, 0.55)')
+    stripe(0.06, 0.11, '#a87a34'); stripe(0.83, 0.11, '#a87a34'); stripe(0.27, 0.05, '#2a0b07'); stripe(0.68, 0.05, '#2a0b07')
+    g.fillStyle = 'rgba(190, 146, 70, 0.85)'
+    const cy = y0 + h * 0.475, d = h * 0.14
+    for (let x = d; x < W; x += d * 4.4) { g.beginPath(); g.moveTo(x, cy - d); g.lineTo(x + d, cy); g.lineTo(x, cy + d); g.lineTo(x - d, cy); g.closePath(); g.fill() }
+    for (let x = 0; x < W; x += 2 * px) { g.fillStyle = `rgba(0,0,0,${rand() * 0.14})`; g.fillRect(x, y0, px, h) }
+  }
+  // faded along the folds
+  for (const [x, y, w, h] of [[W * 0.5 - 8 * px, 0, 16 * px, H], [0, H * 0.52 - 8 * px, W, 16 * px]]) {
+    g.fillStyle = 'rgba(200, 110, 86, 0.1)'; g.fillRect(x, y, w, h)
+  }
+  return c
+}
+
+// Laid on the board, folded once each way (the creases still show), with
+// small wrinkles, flatter under the bundle, and spilling over the board's
+// left edge. In the board's frame; the hanging part follows the board's normal
+// (near enough to straight down at this slope).
+const CLOTH_X = [-0.54, 0.415], CLOTH_Z = [-0.215, 0.232]
+function clothGeometry() {
+  const [x0, x1] = CLOTH_X, [z0, z1] = CLOTH_Z
+  const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, 110, 44).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2)
+  const pos = g.attributes.position
+  const edge = -B.w / 2, R = 0.012, MAX = 1.32, top = B.t + 0.0011
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i)
+    // flatter under the bundle and where its cover is laid down
+    const under = x > -0.37 && x < 0.39 && z > 0.06 && z < 0.235 ? 0.3 : 1
+    const wr = (0.00055 * Math.sin(x * 37 + z * 11) + 0.00045 * Math.sin(z * 53 - x * 7) + 0.0003 * Math.sin(x * 91 + z * 67)) * under
+    const crease = 0.0008 * Math.exp(-(((x + 0.065) / 0.006) ** 2)) + 0.0006 * Math.exp(-(((z - 0.01) / 0.006) ** 2))
+    // and a soft ruck where it was pushed aside, at the back right, clear of the leaves
+    const ruck = 0.0028 * Math.exp(-(((x - 0.33) / 0.05) ** 2) - (((z + 0.17) / 0.035) ** 2)) * (0.6 + 0.4 * Math.sin(x * 90))
+    if (x >= edge) { pos.setY(i, top + 0.0011 + wr + crease * under + ruck); continue }
+    // over the edge: round a small curve, then hanging, swinging a little
+    const s = edge - x
+    const th = Math.min(s / R, MAX)
+    let px = edge - R * Math.sin(th), py = top - R + R * Math.cos(th)
+    if (s > R * MAX) {
+      const rest = s - R * MAX
+      px -= rest * Math.cos(MAX); py -= rest * Math.sin(MAX)
+      px += Math.sin(z * 31) * 0.004 * rest / 0.1 // soft folds in the hanging part
+    }
+    pos.setXYZ(i, px, py, z)
+  }
+  g.computeVertexNormals()
+  return g
 }
 
 // ── Wood ─────────────────────────────────────────────────────────────────
@@ -246,7 +395,8 @@ function woodCanvas(W, H, seed, { base, dark, light, border = false }) {
     g.fillRect(rand() * W, rand() * H, 2 + rand() * 6, 0.8)
   }
   if (border) {
-    // an incised double border and a small rosette, as on old covers
+    // an incised double border and a small rosette, as on old covers, and the
+    // covers' edges rubbed paler by handling
     const inset = H * 0.16
     for (const [d, col] of [[0, `rgba(${dark}, 0.75)`], [1.5, `rgba(${light}, 0.35)`]]) {
       g.strokeStyle = col; g.lineWidth = 2
@@ -260,6 +410,7 @@ function woodCanvas(W, H, seed, { base, dark, light, border = false }) {
       g.beginPath(); g.ellipse(cx + Math.cos(a) * r * 0.55, cy + Math.sin(a) * r * 0.55, r * 0.5, r * 0.2, a, 0, Math.PI * 2); g.stroke()
     }
     g.beginPath(); g.arc(cx, cy, r * 0.2, 0, Math.PI * 2); g.stroke()
+    g.strokeStyle = `rgba(${light}, 0.22)`; g.lineWidth = H * 0.08; g.strokeRect(0, 0, W, H)
   }
   return c
 }
@@ -290,9 +441,30 @@ function shadowCanvas() {
 }
 
 // ── Geometry ─────────────────────────────────────────────────────────────
+// A leaf: a thin sheet lying on its face (+y up), `l` along x, cut out by its
+// row of the atlas (outline and holes by transparency). It curls as dried
+// palm leaf does: its ends lift a little, its long edges cup, a slow wave runs
+// along it and it twists a touch; each leaf its own, all close enough to lie
+// on one another.
+function leafGeometry(rand, row) {
+  const g = new THREE.PlaneGeometry(LEAF.l, LEAF.w, 80, 6).rotateX(-Math.PI / 2)
+  const pos = g.attributes.position, uv = g.attributes.uv
+  const bow = 0.0013 * (0.85 + rand() * 0.3), cup = 0.0006 * (0.8 + rand() * 0.4)
+  const wave = { a: 0.00028 + rand() * 0.00025, k: 1.3 + rand() * 1.2, p: rand() * 6.28 }
+  const twist = (rand() - 0.5) * 0.0007
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i)
+    const u = x / (LEAF.l / 2), v = z / (LEAF.w / 2)
+    pos.setY(i, bow * u * u + cup * v * v + wave.a * Math.sin(u * Math.PI * wave.k + wave.p) + twist * u * v)
+    uv.setY(i, 1 - (row + 1) / N + uv.getY(i) / N)
+  }
+  g.computeVertexNormals()
+  return g
+}
+
 // A rounded strip with two string holes, a little uneven at the edges, lying
-// on its face (+y up), `l` along x. UVs from its outline, into `row` of `rows`.
-function stripGeometry({ l, w, t, r, holeX, hole }, rand, { row = 0, rows = 1, bow = 0, bevel = 0 } = {}) {
+// on its face (+y up), `l` along x: the covers.
+function stripGeometry({ l, w, t, r, holeX, hole }, rand, { bevel = 0 } = {}) {
   const s = new THREE.Shape()
   const x0 = -l / 2, x1 = l / 2, y0 = -w / 2, y1 = w / 2
   const wob = () => (rand() - 0.5) * w * 0.035
@@ -319,9 +491,7 @@ function stripGeometry({ l, w, t, r, holeX, hole }, rand, { row = 0, rows = 1, b
   const pos = g.attributes.position, uv = g.attributes.uv
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i)
-    const u = (x + l / 2) / l, v = (-z + w / 2) / w
-    uv.setXY(i, u, 1 - (row + 1) / rows + v / rows)
-    if (bow) pos.setY(i, pos.getY(i) + bow * ((2 * x) / l) ** 2)
+    uv.setXY(i, (x + l / 2) / l, (-z + w / 2) / w)
   }
   return g
 }
@@ -337,7 +507,7 @@ function wrapGeometry() {
 }
 
 // the cord's loose end: out of the string hole, over the leaf's end, across
-// the board, over the lip at its front edge and down the front
+// the cloth, over the lip at the board's front edge and down the front
 function tailGeometry() {
   const P = PIVOT, y = leafY(0) + LEAF.t
   const t = STAND.tilt
@@ -409,6 +579,12 @@ const stylusGeo = new THREE.LatheGeometry([
   [0.003, 0.161], [0.0026, 0.172], [0.0042, 0.176], [0.0042, 0.181], [0.0024, 0.186], [0, 0.188],
 ].map(([x, y]) => new THREE.Vector2(x, y)), 10)
 
+// the small brass bowl of lampblack, its rim rolled, and the paste in it
+const bowlGeo = new THREE.LatheGeometry([
+  [0, 0], [0.019, 0], [0.024, 0.002], [0.029, 0.008], [0.032, 0.015], [0.033, 0.021], [0.0345, 0.0235], [0.0335, 0.025],
+  [0.0315, 0.0225], [0.0295, 0.016], [0.026, 0.009], [0.019, 0.0045], [0, 0.0038],
+].map(([x, y]) => new THREE.Vector2(x, y)), 36)
+
 // ── The piece ────────────────────────────────────────────────────────────
 const ease = x => x * x * (3 - 2 * x)
 
@@ -417,11 +593,17 @@ export default function PalmLeafStand({ rail, lite }) {
   const teak = useTeak([1, 1], { color: '#b09682', envMapIntensity: 0.4 })
   const parts = useMemo(() => {
     const W = lite ? 1024 : 2048
-    const { canvas } = leafAtlas(W)
+    const { canvas, bump } = leafAtlas(W)
     const leafTex = canvasTexture(canvas)
     leafTex.anisotropy = aniso(8)
-    const leafMat = new THREE.MeshStandardMaterial({ map: leafTex, roughness: 0.66, envMapIntensity: 0.3 })
-    const leafGeos = Array.from({ length: N }, (_, i) => stripGeometry(LEAF, seeded(300 + i), { row: i, rows: N, bow: 0.0016 }))
+    const bumpTex = canvasTexture(bump, false)
+    bumpTex.anisotropy = aniso(8)
+    const leafMat = new THREE.MeshStandardMaterial({
+      map: leafTex, bumpMap: bumpTex, bumpScale: lite ? 1.6 : 2.4, roughness: 0.6, envMapIntensity: 0.3,
+      alphaTest: 0.5, side: THREE.DoubleSide,
+    })
+    leafMat.alphaToCoverage = true // smooth cut edges under multisampling
+    const leafGeos = Array.from({ length: N }, (_, i) => leafGeometry(seeded(300 + i), i))
 
     // the covers: old, dark wood, oiled by hands; matt rather than polished
     const coverTex = canvasTexture(woodCanvas(lite ? 512 : 1024, lite ? 64 : 128, 11, { base: '#4f2c16', dark: '40, 20, 6', light: '190, 140, 95', border: true }))
@@ -432,6 +614,17 @@ export default function PalmLeafStand({ rail, lite }) {
     const pegMat = new THREE.MeshStandardMaterial({ map: pegTex, roughness: 0.56, envMapIntensity: 0.32 })
     const iron = new THREE.MeshStandardMaterial({ color: '#4a4540', metalness: 0.75, roughness: 0.42, envMapIntensity: 0.6 })
 
+    // the cloth: cotton takes the light softly, with a sheen at grazing angles
+    const clothTex = canvasTexture(clothCanvas(lite ? 1024 : 2048, lite ? 512 : 1024))
+    clothTex.anisotropy = aniso(8)
+    const clothMat = lite
+      ? new THREE.MeshStandardMaterial({ map: clothTex, roughness: 0.92, envMapIntensity: 0.25, side: THREE.DoubleSide })
+      : new THREE.MeshPhysicalMaterial({
+        map: clothTex, roughness: 0.9, envMapIntensity: 0.25, side: THREE.DoubleSide,
+        sheen: 0.8, sheenRoughness: 0.55, sheenColor: new THREE.Color('#e08a70'),
+      })
+    const clothGeo = clothGeometry()
+
     const lecternGeo = lecternGeometry()
     // the board, its grain along its length, with its lip at the front edge
     const boardGeo = mergeGeometries([
@@ -440,9 +633,12 @@ export default function PalmLeafStand({ rail, lite }) {
     ])
     // the second manuscript, tied shut, on the shelf: two covers and the
     // edges of its leaves between them
-    const stackMat = new THREE.MeshStandardMaterial({ color: '#c4a46e', roughness: 0.8, envMapIntensity: 0.25 })
-    const stackGeo = new THREE.BoxGeometry(0.49, 0.022, 0.054)
-    const tieGeo = new THREE.TorusGeometry(0.031, 0.0017, 6, 24).rotateY(Math.PI / 2).scale(1, 0.72, 1.12)
+    const stackMat = new THREE.MeshStandardMaterial({ color: '#c39a5e', roughness: 0.8, envMapIntensity: 0.25 })
+    const stackGeo = new THREE.BoxGeometry(0.49, 0.022, 0.05)
+    const tieGeo = new THREE.TorusGeometry(0.029, 0.0017, 6, 24).rotateY(Math.PI / 2).scale(1, 0.72, 1.12)
+    // lampblack: matt black with an oily gleam
+    const soot = new THREE.MeshStandardMaterial({ color: '#0d0a08', roughness: 0.42, envMapIntensity: 0.5 })
+    const cotton = new THREE.MeshStandardMaterial({ color: '#3a3430', roughness: 0.95, envMapIntensity: 0.2 })
 
     // soft shadows where things stand
     const shadowOf = (round, opacity) => new THREE.MeshBasicMaterial({
@@ -450,6 +646,7 @@ export default function PalmLeafStand({ rail, lite }) {
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     })
     const footShadow = shadowOf(0.25, 0.55)
+    const roundShadow = shadowOf(1, 0.6)
     const planeGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
 
     const cordMat = new THREE.MeshStandardMaterial({ color: '#6a2618', roughness: 0.88, envMapIntensity: 0.2 })
@@ -460,13 +657,14 @@ export default function PalmLeafStand({ rail, lite }) {
     const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
     return {
       leafMat, leafGeos, coverMat, coverGeo, pegMat, iron, cordMat, wrapGeo, tail, shadowMat, shadowGeo,
-      lecternGeo, boardGeo, stackMat, stackGeo, tieGeo, footShadow, planeGeo,
+      clothMat, clothGeo, lecternGeo, boardGeo, stackMat, stackGeo, tieGeo, soot, cotton,
+      footShadow, roundShadow, planeGeo,
     }
   }, [lite])
   useEffect(() => () => {
     Object.values(parts).forEach(p => {
       if (Array.isArray(p)) p.forEach(x => x.dispose?.())
-      else if (p?.isMaterial) { p.map?.dispose(); p.dispose() } else p?.dispose?.()
+      else if (p?.isMaterial) { p.map?.dispose(); p.bumpMap?.dispose(); p.dispose() } else p?.dispose?.()
     })
     parts.tail.geo.dispose()
   }, [parts])
@@ -496,7 +694,7 @@ export default function PalmLeafStand({ rail, lite }) {
       w.scale.setScalar(1 + u * 0.25)
       w.visible = u < 0.98
     })
-    // the cover is lifted off and laid on the board in front of the leaves
+    // the cover is lifted off and laid on the cloth in front of the leaves
     const coverAngle = -0.035 * cover
     const cp = coverPivot.current
     if (cp) {
@@ -510,7 +708,7 @@ export default function PalmLeafStand({ rail, lite }) {
     }
     // the leaves fan out from under the first, each a little behind the one before
     leaves.current.forEach((l, i) => { if (l) l.rotation.y = fan * i * STEP })
-    // and their shadows on the board follow them
+    // and their shadows on the cloth follow them
     const sh = shadows.current
     if (sh) {
       for (let i = 0; i <= N; i++) {
@@ -532,19 +730,32 @@ export default function PalmLeafStand({ rail, lite }) {
       {/* the lectern on the floor, and its shadow */}
       <mesh material={parts.footShadow} geometry={parts.planeGeo} position-y={0.003} scale={[1.25, 1, 0.9]} />
       <mesh material={teak} geometry={parts.lecternGeo} />
-      {/* the bundle put away on the shelf, tied */}
-      <group position={[0, shelfTop, -0.01]}>
+      {/* on the shelf: the bundle put away, tied, and the bowl of lampblack */}
+      <group position={[-0.05, shelfTop, -0.01]}>
         <mesh material={parts.coverMat} geometry={parts.coverGeo} scale={[0.82, 1, 1]} />
         <mesh material={parts.stackMat} geometry={parts.stackGeo} position-y={COVER.t + 0.011} />
         <mesh material={parts.coverMat} geometry={parts.coverGeo} scale={[0.82, 1, 1]} position-y={COVER.t + 0.022} />
         {[-0.12, 0.13].map(x => <mesh key={x} material={parts.cordMat} geometry={parts.tieGeo} position={[x, COVER.t + 0.011, 0]} />)}
       </group>
-      {/* the warm light the floor and the hall throw back on its front */}
-      <pointLight position={[0.35, 1.5, 1.5]} color="#ffd6a8" intensity={2.2} distance={3.6} decay={1.6} />
+      <group position={[0.255, shelfTop, 0.035]}>
+        <mesh material={parts.roundShadow} geometry={parts.planeGeo} position-y={0.0015} scale={0.11} />
+        <mesh material={brass} geometry={bowlGeo} />
+        <mesh material={parts.soot} position-y={0.0165} rotation-x={-Math.PI / 2}>
+          <circleGeometry args={[0.0292, 28]} />
+        </mesh>
+        {/* the cotton dauber, black with use, resting on the rim */}
+        <mesh material={parts.cotton} position={[0.022, 0.026, 0.012]} scale={[1, 0.78, 1]}>
+          <sphereGeometry args={[0.0085, 14, 10]} />
+        </mesh>
+      </group>
+      {/* the warm light of the hall's lamps across the board, low enough to
+          catch the cut letters and the weave */}
+      <pointLight position={[0.85, 1.58, 0.95]} color="#ffd6a8" intensity={2.5} distance={3.6} decay={1.6} />
 
       {/* the board, leaning towards the visitor, and everything on it */}
       <group position-y={STAND.top} rotation-x={tilt}>
         <mesh material={teak} geometry={parts.boardGeo} />
+        <mesh material={parts.clothMat} geometry={parts.clothGeo} />
 
         <instancedMesh ref={shadows} args={[parts.shadowGeo, parts.shadowMat, N + 1]} frustumCulled={false} />
 
@@ -561,7 +772,7 @@ export default function PalmLeafStand({ rail, lite }) {
 
         {/* the stylus, put down in the right margin, its point against the lip */}
         <mesh material={parts.iron} geometry={stylusGeo} rotation={[-Math.PI / 2, 0, 0.0]}
-          position={[0.385, B.t + 0.0028, B.d / 2 - LIP.d - 0.0015]} />
+          position={[0.385, CLOTH + 0.0028, B.d / 2 - LIP.d - 0.0015]} />
 
         {/* the cord: turns round the bundle, and its loose end with a wooden peg */}
         {WRAP_X.map((x, i) => (

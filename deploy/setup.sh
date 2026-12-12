@@ -158,8 +158,28 @@ for v in "$SMTP_HOST" "$SMTP_PORT" "$SMTP_USER" "$SMTP_PASSWORD" "$SMTP_FROM"; d
 	no_quote "$v" || { echo "   Run the script again."; exit 1; }
 done
 
-# ── 5. Backups ─────────────────────────────────────────────────────────────
-title "5. Backups"
+# ── 5. Sign in with Google ─────────────────────────────────────────────────
+title "5. Sign in with Google (optional)"
+note "Visitors can sign in with their Google account instead of a password."
+note "It needs a free OAuth client ID from console.cloud.google.com (APIs & Services,"
+note "Credentials, Create credentials, OAuth client ID, Web application), with"
+note "https://$SITE under Authorised JavaScript origins. docs/production.md has the steps."
+note "Paste the client ID (it ends in .apps.googleusercontent.com), or press Enter to skip;"
+note "type - to turn it off."
+GOOGLE_CLIENT_ID=
+[ -f backend/.env ] && GOOGLE_CLIENT_ID=$(sed -n "s/^GOOGLE_CLIENT_ID=['\"]\{0,1\}\([^'\"]*\)['\"]\{0,1\}$/\1/p" backend/.env | head -n 1)
+while :; do
+	ask GOOGLE_IN "Client ID" "${GOOGLE_CLIENT_ID:-none}"
+	GOOGLE_IN=$(printf '%s' "$GOOGLE_IN" | tr -d '[:space:]')
+	case $GOOGLE_IN in
+	none|-|"") GOOGLE_CLIENT_ID=; break ;;
+	*.apps.googleusercontent.com) no_quote "$GOOGLE_IN" && { GOOGLE_CLIENT_ID=$GOOGLE_IN; break; } ;;
+	*) note "That is not a client ID: it ends in .apps.googleusercontent.com." ;;
+	esac
+done
+
+# ── 6. Backups ─────────────────────────────────────────────────────────────
+title "6. Backups"
 note "A checked copy of the accounts, saved readings and corrections, into"
 note "$PWD/backups (deploy/backup.sh; the newest 14 are kept). When?"
 note "1  Every night at 02:30 India time: for a server that is always on."
@@ -201,6 +221,9 @@ umask 077
 	else
 		echo "# Email off (deploy/setup.sh again, or SMTP_* from backend/.env.example)"
 	fi
+	echo
+	if [ -n "$GOOGLE_CLIENT_ID" ]; then echo "GOOGLE_CLIENT_ID='$GOOGLE_CLIENT_ID'"
+	else echo "# Sign in with Google off (deploy/setup.sh again, or GOOGLE_CLIENT_ID from backend/.env.example)"; fi
 } > backend/.env
 
 # Memory the reading service may use: the server's, less 2 GB for the rest,

@@ -399,6 +399,7 @@ ones to set:
 | `APP_URL` | The site's full address, folder included, for the links in emails |
 | `GEMINI_API_KEY` | For translations (section 8). Without it, the letters are read but not translated. |
 | `SMTP_*` | For "Forgot password?" (section 7) |
+| `GOOGLE_CLIENT_ID` | Optional: "Sign in with Google" (section 7.1) |
 | `TORCH_THREADS` | Cores one reading uses. Default: all of them, at most 8. Lower it if the server runs other services. |
 
 After a change: `docker compose up -d` (Docker) or
@@ -424,6 +425,48 @@ docker compose exec api python backend/selfcheck.py --email your-address@example
 
 If the message lands in spam, ask the domain's manager to add the mail
 server to the domain's SPF record.
+
+### 7.1 Sign in with Google (optional)
+
+Readers can sign in with their Google account instead of a password. The first
+time, it makes their account; an account that already has their email is
+joined to it. Two-step sign-in, where it is on, still asks for its code. It is
+free, and needs only a client ID (no client secret, nothing to install):
+
+1. At https://console.cloud.google.com, with an Institute Google account, make
+   a project (for example "Tamil Inscriptions").
+2. **APIs & Services → OAuth consent screen**: user type *External*; the app's
+   name, the support email, the site's address, and the privacy notice's address
+   (`https://<site>/privacy.html`). Publish it (*In production*); the scopes it
+   needs (name, email) need no review by Google.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   type *Web application*. Under **Authorised JavaScript origins** add the
+   site's address, e.g. `https://inscriptions.cict.in` (and
+   `http://localhost:5173` for development). No redirect address is needed.
+4. Copy the client ID (it ends in `.apps.googleusercontent.com`) into
+   `backend/.env` as `GOOGLE_CLIENT_ID=…` (or run `deploy/setup.sh` again),
+   then `docker compose up -d`.
+
+The button then shows on both sites' sign-in screens. The client ID is not a
+secret: it is in every page that shows the button. Remove the line (and
+restart) to turn the button off; accounts made with Google can then sign in by
+setting a password with "Forgot password?", or an administrator can set one.
+
+### 7.2 Which site phones get
+
+Phones get the 3D temple site, like computers. The simpler phone site is kept
+as a backup, and comes back for every phone with one setting in `.env` (next
+to `docker-compose.yml`), with no rebuild:
+
+```sh
+PHONE_SITE=simple        # phones get the phone site; 3d (the default) for the temple site
+docker compose up -d
+```
+
+Phones too weak for 3D (or whose browser draws without the graphics chip)
+always get the phone site. One phone can be switched for testing by opening
+the site with `?site=simple` (or `?site=3d`) at the end of the address; it
+remembers the choice until `?site=auto`.
 
 ## 8. Translations
 

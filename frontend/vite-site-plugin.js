@@ -4,7 +4,8 @@
 //   link previews                (Open Graph / Twitter tags: title, text, picture)
 //   a Content-Security-Policy    (a <meta> tag: scripts only from this site, plus the
 //                                 page's own small inline script by its hash, and
-//                                 requests only to this site and the backend)
+//                                 requests only to this site and the backend; and
+//                                 Google's sign-in script, button and window)
 //
 // Settings, read from the environment or frontend/.env.production:
 //   SITE_URL           the site's public address, e.g. https://inscriptions.example.org
@@ -43,15 +44,20 @@ export default function sitePlugin() {
         // endings would otherwise get a hash that never matches and its script would be blocked
         const hashes = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)]
           .map(m => `'sha256-${createHash('sha256').update(m[1].replace(/\r\n?/g, '\n'), 'utf8').digest('base64')}'`)
+        // "Sign in with Google" (src/account/GoogleButton.jsx): Google's script, its
+        // button and its sign-in window, fetched only where the server has a Google
+        // client ID and only once a sign-in form is open
+        const google = 'https://accounts.google.com/gsi/'
         const csp = [
           "default-src 'self'",
           // 'wasm-unsafe-eval': the 3D models' geometry is unpacked by a small WebAssembly decoder (meshopt)
-          `script-src 'self' ${hashes.join(' ')} 'wasm-unsafe-eval'`,
-          "style-src 'self' 'unsafe-inline'",
+          `script-src 'self' ${hashes.join(' ')} 'wasm-unsafe-eval' ${google}client`,
+          `style-src 'self' 'unsafe-inline' ${google}style`,
           "img-src 'self' data: blob:",
           "font-src 'self' data:",
+          `frame-src ${google}`,
           // blob: and data: — the 3D models' textures are unpacked in the page
-          `connect-src 'self' ${backend || ''} blob: data:`.replace(/\s+/g, ' ').trim(),
+          `connect-src 'self' ${backend || ''} blob: data: ${google}`.replace(/\s+/g, ' ').trim(),
           "media-src 'self' blob: data:",
           "worker-src 'self' blob:",
           "manifest-src 'self'",

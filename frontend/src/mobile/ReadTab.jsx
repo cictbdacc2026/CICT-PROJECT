@@ -5,7 +5,8 @@ import { MAX_REGIONS, Picture } from '../reading/Picture'
 import { ContextNote, CopyButton, Reveal } from '../reading/ReadingParts'
 import { isPhoneOrTablet } from '../siteKind'
 import { useBackStep } from './back'
-import { ActionBar, FlowBar, Icon, Spinner } from './ui'
+import { ActionBar, FlowBar, Icon, Sheet, Spinner } from './ui'
+import { GUIDE_TIPS, GoodShot, ModeIcon, READ_MODES } from '../reading/guides'
 import ReportReading from '../reading/ReportReading'
 
 // the report form (reading/ReportReading.jsx) in the phone site's style
@@ -16,9 +17,11 @@ const REPORT_LOOK = {
 }
 
 // Reading one photo, as a task of its own screens:
-//   start   – take a photo, or choose one;
-//   choose  – the photo, its lines found; tap the lines (or mark an area, or
-//             take the whole photo), then Start;
+//   start   – take a photo, or choose one; the camera opens after a sheet on
+//             how to photograph a stone (as on the temple site);
+//   choose  – the photo, its lines found; a sheet asks what to read (the
+//             first time for each photo), then tap the lines (or mark an
+//             area, or take the whole photo), then Start;
 //   reading – what is being read, step by step;
 //   result  – the Tamil and the English, to copy or share.
 // The reading itself (useInscriptionReading) belongs to the signed-in screens,
@@ -95,6 +98,91 @@ function Start({ onCamera, onGallery, phone, dragging }) {
           'கல்வெட்டு, செப்பேடு, காகிதப் படி, ஓலைச்சுவடி என எதையும் படிக்கலாம்.')}</p>
       </section>
     </section>
+  )
+}
+
+// Before the camera opens: what makes a good photo of an inscription.
+function PhotoGuide({ onAccept, onClose }) {
+  const { t } = useLang()
+  return (
+    <Sheet labelId="m-guide-title" onClose={onClose} focus=".m-guide-go"
+      eyebrow={t('Before you take the photo', 'படம் எடுக்கும் முன்')} eyebrowTone="tip"
+      title={t('How to photograph an inscription', 'கல்வெட்டை எப்படிப் படம் எடுப்பது')}
+      foot={(
+        <>
+          <p className="m-sheet-note"><Icon name="info" />{t('Your phone’s camera will open. Take the photo there and confirm it, and it comes straight back here.',
+            'உங்கள் போனின் கேமரா திறக்கும். அங்கே படம் எடுத்து உறுதி செய்தால், அது நேராக இங்கே வந்துவிடும்.')}</p>
+          <div className="m-sheet-actions">
+            <button type="button" className="m-btn" onClick={onClose}>{t('Cancel', 'ரத்து செய்')}</button>
+            <button type="button" className="m-btn m-btn--primary m-btn--grow m-guide-go" onClick={onAccept}>
+              <Icon name="camera" />{t('Got it, open camera', 'சரி, கேமராவைத் திற')}
+            </button>
+          </div>
+        </>
+      )}>
+      <figure className="m-guide-figure">
+        <GoodShot className="m-guide-art" />
+        <figcaption>{t('Square on, close, lit from the side.', 'நேராக, அருகில், பக்க வெளிச்சத்தில்.')}</figcaption>
+      </figure>
+      <ol className="m-guide-tips">
+        {GUIDE_TIPS.map(tip => (
+          <li key={tip.title[0]}>
+            <svg className="m-guide-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{tip.icon}</svg>
+            <span><strong>{t(...tip.title)}</strong><span>{t(...tip.text)}</span></span>
+          </li>
+        ))}
+      </ol>
+    </Sheet>
+  )
+}
+
+// Once the lines are found: the three ways to read the photo, and why lines
+// read best. Choosing one closes it; closed without a choice, the best way
+// (or, with no lines found, the whole photo) is kept.
+function ModeSheet({ mode, lines, noLines, onPick, onClose }) {
+  const { t } = useLang()
+  const n = lines.list.length
+  return (
+    <Sheet labelId="m-modes-title" onClose={onClose} focus=".m-option:not(:disabled)"
+      eyebrow={noLines
+        ? t('Photo uploaded · no lines found', 'படம் பதிவேற்றப்பட்டது · வரிகள் கிடைக்கவில்லை')
+        : t(`Photo uploaded · ${n} ${n === 1 ? 'line' : 'lines'} found`, `படம் பதிவேற்றப்பட்டது · ${n} வரிகள் கிடைத்தன`)}
+      eyebrowTone={noLines ? 'warn' : 'ok'}
+      title={t('What would you like to read?', 'எதைப் படிக்க விரும்புகிறீர்கள்?')}>
+      <div className="m-options" role="group" aria-label={t('Ways to read', 'படிக்கும் வழிகள்')}>
+        {READ_MODES.map(m => {
+          const off = m.key === 'lines' && noLines
+          const best = m.badge && !off
+          return (
+            <button key={m.key} type="button" className={`m-option${best ? ' is-best' : ''}`} disabled={off}
+              aria-current={mode === m.key ? 'true' : undefined} onClick={() => onPick(m.key)}>
+              <ModeIcon kind={m.key} className="m-mode-icon" />
+              <span className="m-option-text">
+                <span className="m-option-head">
+                  <strong>{t(...m.title)}</strong>
+                  {best && <span className="m-option-badge">{t(...m.badge)}</span>}
+                </span>
+                <span className="m-option-what">{off ? t('No lines were found on this photo.', 'இந்தப் படத்தில் வரிகள் கிடைக்கவில்லை.') : t(...m.what)}</span>
+                {!off && <span className="m-option-points">{m.points.map(pt => t(...pt)).join(' · ')}</span>}
+              </span>
+              <Icon name="chevron" className="m-icon m-option-go" />
+            </button>
+          )
+        })}
+      </div>
+      {!noLines && <WhyLines />}
+    </Sheet>
+  )
+}
+
+function WhyLines() {
+  const { t } = useLang()
+  return (
+    <details className="m-why">
+      <summary><Icon name="info" />{t('Why choosing lines reads better', 'வரிகளைத் தேர்வு செய்வது ஏன் சிறந்தது?')}<Icon name="chevron" className="m-icon m-why-chev" /></summary>
+      <p>{t('An inscription usually runs along a whole wall, and each line finishes before the next begins. Your photo holds only part of each line, so a full sentence is rarely inside it. Read line by line, each part gets its clearest meaning.',
+        'கல்வெட்டு பொதுவாகச் சுவர் முழுவதும் நீண்டு செல்லும்; ஒரு வரி முடிந்த பிறகுதான் அடுத்த வரி தொடங்கும். உங்கள் படத்தில் ஒவ்வொரு வரியின் ஒரு பகுதி மட்டுமே இருக்கும், அதனால் முழு வாக்கியம் அதில் கிடைப்பது அரிது. வரி வரியாகப் படித்தால், ஒவ்வொரு பகுதிக்கும் தெளிவான பொருள் கிடைக்கும்.')}</p>
+    </details>
   )
 }
 
@@ -284,9 +372,11 @@ export default function ReadTab({ reading, visible }) {
   const [regions, setRegions] = useState([])
   const [read, setRead] = useState(null) // what the reading under way (or done) covers
   const [dragging, setDragging] = useState(false)
+  const [guide, setGuide] = useState(false)  // the photo guide, before the camera
+  const [asked, setAsked] = useState(false)  // the choice of what to read, shown for this photo
 
   // a new photo: nothing chosen yet
-  useEffect(() => { setPicked([]); setRegions([]); setMode(null); setRead(null) }, [url])
+  useEffect(() => { setPicked([]); setRegions([]); setMode(null); setRead(null); setAsked(false) }, [url])
   const found = lines.status === 'done' || lines.status === 'error'
   const noLines = lines.status === 'error' || (lines.status === 'done' && lines.list.length === 0)
   // once the lines are found, start on the way that reads best
@@ -322,7 +412,9 @@ export default function ReadTab({ reading, visible }) {
       <input ref={gallery} type="file" accept={ACCEPT} hidden onChange={e => { take(e.target.files?.[0]); e.target.value = '' }} />
     </>
   )
-  const openCamera = () => camera.current?.click()
+  const openCamera = () => setGuide(true)
+  // the camera must open within the visitor's own tap, so in Accept's click
+  const acceptGuide = () => { setGuide(false); camera.current?.click() }
   const openGallery = () => gallery.current?.click()
   const drop = phone ? {} : {
     onDragOver: e => { e.preventDefault(); if (!busy) setDragging(true) },
@@ -337,6 +429,7 @@ export default function ReadTab({ reading, visible }) {
         <main id={visible ? 'm-main' : undefined} className="m-pane-main">
           <Start phone={phone} dragging={dragging} onCamera={openCamera} onGallery={openGallery} />
         </main>
+        {guide && <PhotoGuide onAccept={acceptGuide} onClose={() => setGuide(false)} />}
       </div>
     )
   }
@@ -394,13 +487,7 @@ export default function ReadTab({ reading, visible }) {
                     <p className="m-howto">{t('Every line on the photo is read, from top to bottom. For the clearest meaning of one part, choose its lines instead.', 'படத்தில் உள்ள எல்லா வரிகளும் மேலிருந்து கீழாகப் படிக்கப்படும். ஒரு பகுதிக்குத் தெளிவான பொருள் வேண்டுமென்றால், அதன் வரிகளைத் தேர்வு செய்யுங்கள்.')}</p>
                   </div>
                 )}
-                {!noLines && (
-                  <details className="m-why">
-                    <summary><Icon name="info" />{t('Why choosing lines reads better', 'வரிகளைத் தேர்வு செய்வது ஏன் சிறந்தது?')}<Icon name="chevron" className="m-icon m-why-chev" /></summary>
-                    <p>{t('An inscription usually runs along a whole wall, and each line finishes before the next begins. Your photo holds only part of each line, so a full sentence is rarely inside it. Read line by line, each part gets its clearest meaning.',
-                      'கல்வெட்டு பொதுவாகச் சுவர் முழுவதும் நீண்டு செல்லும்; ஒரு வரி முடிந்த பிறகுதான் அடுத்த வரி தொடங்கும். உங்கள் படத்தில் ஒவ்வொரு வரியின் ஒரு பகுதி மட்டுமே இருக்கும், அதனால் முழு வாக்கியம் அதில் கிடைப்பது அரிது. வரி வரியாகப் படித்தால், ஒவ்வொரு பகுதிக்கும் தெளிவான பொருள் கிடைக்கும்.')}</p>
-                  </details>
-                )}
+                {!noLines && <WhyLines />}
               </>
             )}
           </>
@@ -455,6 +542,11 @@ export default function ReadTab({ reading, visible }) {
           <button type="button" className="m-btn m-btn--grow" onClick={phone ? openCamera : openGallery}>{t('New photo', 'புதிய படம்')}</button>
         </ActionBar>
       )}
+      {stage === 'ready' && found && !asked && !guide && (
+        <ModeSheet mode={mode} lines={lines} noLines={noLines}
+          onPick={k => { setMode(k); setAsked(true) }} onClose={() => setAsked(true)} />
+      )}
+      {guide && <PhotoGuide onAccept={acceptGuide} onClose={() => setGuide(false)} />}
     </div>
   )
 }

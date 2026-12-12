@@ -154,6 +154,8 @@ _USER_COLUMNS = [
     ("totp_enabled", "INTEGER NOT NULL DEFAULT 0"),
     ("totp_last_step", "INTEGER NOT NULL DEFAULT 0"),  # a code is accepted once only
     ("recovery_codes", "TEXT"),                        # JSON list of hashes of unused codes
+    ("google_sub", "TEXT"),                            # the Google account joined to it ("Sign in with Google")
+    ("password_set", "INTEGER NOT NULL DEFAULT 1"),    # 0: made with Google, no password yet
 ]
 
 
@@ -165,6 +167,7 @@ def init_db() -> None:
         for name, definition in _USER_COLUMNS:
             if name not in cols:
                 conn.execute(f"ALTER TABLE users ADD COLUMN {name} {definition}")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google ON users(google_sub) WHERE google_sub IS NOT NULL")
         # what is only kept for a while: failed sign-ins (a day), unused reset links
         import time
         conn.execute("DELETE FROM login_fails WHERE at < ?", (time.time() - 86400,))

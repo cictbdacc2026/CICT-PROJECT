@@ -23,6 +23,15 @@ Access   : administrators manage accounts (/auth/users): create them, change a
            (the role is read from the database each time, not from the token).
 Throttle : failed sign-ins are counted in the database, so the limits hold
            across restarts and across several server processes.
+Google   : optional "Sign in with Google" when $GOOGLE_CLIENT_ID is set. The
+           browser gets an ID token from Google; the server checks its
+           signature against Google's published keys, that it was made for this
+           site's client ID and that the email is confirmed. An account with
+           that email is joined to the Google account (and its other sessions
+           end); otherwise a new reader's account is made, with no password
+           until its owner sets one. Two-step sign-in still asks for its code.
+           An account without a password confirms serious changes with Google
+           instead of the password.
 """
 
 from __future__ import annotations
@@ -57,6 +66,10 @@ JWT_ALG = "HS256"
 MFA_TTL_MINUTES = 5
 RESET_TTL_MINUTES = 30
 ISSUER = os.environ.get("TOTP_ISSUER", "Tamil Inscriptions").strip() or "Tamil Inscriptions"
+GOOGLE_CERTS = "https://www.googleapis.com/oauth2/v3/certs"
+GOOGLE_ISSUERS = ("accounts.google.com", "https://accounts.google.com")
+GOOGLE_FRESH_SECONDS = 10 * 60  # a Google confirmation for a serious change is this recent
+NO_PASSWORD = "!"  # password_hash of an account that has none yet (verify_password never matches it)
 
 
 # ── Passwords ───────────────────────────────────────────────────────────────
@@ -180,12 +193,14 @@ def _row(user: sqlite3.Row | Dict, key: str, default=None):
 def _public(user: sqlite3.Row | Dict) -> Dict:
     return {"id": user["id"], "name": user["name"], "email": user["email"], "role": user["role"],
             "two_factor": bool(_row(user, "totp_enabled", 0)),
+            "has_password": bool(_row(user, "password_set", 1)),
+            "google": bool(_row(user, "google_sub")),
             "token_version": int(_row(user, "token_version", 0) or 0)}
 
 
 def _visible(user: Dict) -> Dict:
     """What the browser is told about the account."""
-    return {k: user[k] for k in ("id", "name", "email", "role", "two_factor")}
+    return {k: user[k] for k in ("id", "name", "email", "role", "two_factor", "has_password", "google")}
 
 
 # ── Users ───────────────────────────────────────────────────────────────────
@@ -213,7 +228,47 @@ def create_user(name: str, email: str, password: str, role: str = "user") -> Dic
         except sqlite3.IntegrityError:
             raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists.")
         return {"id": cur.lastrowid, "name": name.strip(), "email": email.strip().lower(), "role": role,
-                "two_factor": False, "token_version": 0}
+                "two_factor": False, "has_password": True, "google": False, "token_version": 0}
+
+
+# ── Google ──────────────────────────────────────────────────────────────────
+
+def google_client_id() -> str:
+    return os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+
+
+_JWKS = None
+
+
+def _google_keys():
+    """Google's signing keys, fetched when first needed and kept for six hours."""
+    global _JWKS
+    if _JWKS is None:
+        _JWKS = jwt.PyJWKClient(GOOGLE_CERTS, cache_keys=True, lifespan=6 * 3600, timeout=10)
+    return _JWKS
+
+
+def verify_google(credential: str) -> Dict:
+    """Who a Google ID token says signed in, once it is checked: signed by Google,
+    made for this site, not expired, with a confirmed email."""
+    cid = google_client_id()
+    if not cid:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Google sign-in is not set up on this server.")
+    try:
+        key = _google_keys().get_signing_key_from_jwt(credential)
+        claims = jwt.decode(credential, key.key, algorithms=["RS256"], audience=cid, issuer=GOOGLE_ISSUERS,
+                            leeway=60, options={"require": ["exp", "iat", "iss", "aud", "sub"]})
+    except jwt.PyJWKClientConnectionError:
+        log.warning("Google's signing keys could not be fetched.", exc_info=True)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                            "Google could not be reached to confirm the sign-in. Please try again.")
+    except jwt.PyJWTError:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Google sign-in could not be confirmed. Please try again.")
+    email = str(claims.get("email") or "").strip().lower()
+    if not EMAIL_RE.match(email) or claims.get("email_verified") not in (True, "true"):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "That Google account has no confirmed email address.")
+    return {"sub": str(claims["sub"]), "email": email, "name": str(claims.get("name") or "").strip()[:80],
+            "iat": int(claims["iat"])}
 
 
 def ensure_admin() -> None:
@@ -307,12 +362,25 @@ def _clear_fails(keys) -> None:
                          [(_sha256(k),) for k, _ in keys if not k.startswith("i:")])
 
 
-def _password_guard(user: Dict, password: str, what: str) -> None:
-    """Ask for the account's password again before a serious change."""
+def _password_guard(user: Dict, password: Optional[str], what: str, google: Optional[str] = None) -> None:
+    """Ask for the account's password again before a serious change, or, for an
+    account joined to Google, a fresh confirmation from that Google account."""
     keys = [(f"c:{user['id']}", 5)]
     _check_throttle(keys, message="Too many wrong passwords. Please wait {when} and try again.")
     row = _get_user_by_id(user["id"])
-    if row is None or not verify_password(password, row["password_hash"]):
+    if google:
+        who = verify_google(google)
+        if row is None or not row["google_sub"] or who["sub"] != row["google_sub"]:
+            _record_fail(keys)
+            raise HTTPException(status.HTTP_403_FORBIDDEN,
+                                f"That is not the Google account joined to this account, so {what}.")
+        if time.time() - who["iat"] > GOOGLE_FRESH_SECONDS:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, f"That Google confirmation is too old, so {what}. Confirm with Google again.")
+        _clear_fails(keys)
+        return
+    if row is not None and not row["password_set"]:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"This account has no password yet, so {what}. Confirm with Google instead.")
+    if row is None or not password or not verify_password(password, row["password_hash"]):
         _record_fail(keys)
         raise HTTPException(status.HTTP_403_FORBIDDEN, f"The password is not right, so {what}.")
     _clear_fails(keys)
@@ -379,13 +447,24 @@ class ReadingIn(BaseModel):
     english: Optional[str] = Field(default=None, max_length=20000)
 
 
+# A serious change is confirmed with the account's password, or, for an account
+# joined to Google, with a fresh Google ID token (google_credential).
+GoogleToken = Optional[str]
+
+
+class GoogleIn(BaseModel):
+    credential: str = Field(min_length=20, max_length=4096)
+
+
 class PasswordChangeIn(BaseModel):
-    current_password: str = Field(min_length=1, max_length=128)
+    current_password: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    google_credential: GoogleToken = Field(default=None, min_length=20, max_length=4096)
     new_password: str = Field(min_length=8, max_length=128)
 
 
 class PasswordIn(BaseModel):
-    password: str = Field(min_length=1, max_length=128)
+    password: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    google_credential: GoogleToken = Field(default=None, min_length=20, max_length=4096)
 
 
 class ForgotIn(BaseModel):
@@ -406,7 +485,8 @@ class EnableTwoStepIn(BaseModel):
 
 
 class DisableTwoStepIn(BaseModel):
-    password: str = Field(min_length=1, max_length=128)
+    password: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    google_credential: GoogleToken = Field(default=None, min_length=20, max_length=4096)
     code: str = Field(min_length=6, max_length=20)
 
 
@@ -425,8 +505,9 @@ def _signed_in(user_id: int, how: str = "") -> Dict:
 
 @router.get("/config")
 def config():
-    """What this server offers at sign-in, for the sign-in screens."""
-    return {"password_reset": mailer.enabled()}
+    """What this server offers at sign-in, for the sign-in screens. (A Google
+    client ID is public: it is in every page that shows the Google button.)"""
+    return {"password_reset": mailer.enabled(), "google_client_id": google_client_id() or None}
 
 
 @router.post("/register")
@@ -465,6 +546,54 @@ def login(body: LoginIn, request: Request):
         token = _token(user["id"], user["token_version"], "mfa", timedelta(minutes=MFA_TTL_MINUTES))
         return {"mfa_required": True, "mfa_token": token}
     return _signed_in(user["id"], "password")
+
+
+@router.post("/google")
+def google_sign_in(body: GoogleIn, request: Request):
+    """Sign in (or, the first time, sign up) with a Google ID token."""
+    keys = [(f"g:{client_ip(request)}", 30)]
+    _check_throttle(keys)
+    try:
+        who = verify_google(body.credential)
+    except HTTPException as e:
+        if e.status_code == status.HTTP_401_UNAUTHORIZED:
+            _record_fail(keys)
+        raise
+    with _db_lock, _db() as conn:
+        user = conn.execute("SELECT * FROM users WHERE google_sub = ?", (who["sub"],)).fetchone()
+        if user is None:
+            user = conn.execute("SELECT * FROM users WHERE lower(email) = ?", (who["email"],)).fetchone()
+            if user is not None:
+                if user["google_sub"]:
+                    raise HTTPException(status.HTTP_409_CONFLICT,
+                                        "This email's account is joined to a different Google account.")
+                # joined: from now on either way signs in; sessions open elsewhere end
+                conn.execute("UPDATE users SET google_sub = ?, token_version = token_version + 1 WHERE id = ?",
+                             (who["sub"], user["id"]))
+    if user is None:
+        new = [(f"r:{client_ip(request)}", 20)]
+        _check_throttle(new, window=3600, lock=3600,
+                        message="Too many new accounts from this network. Please try again in {when}.")
+        name = who["name"] or who["email"].split("@")[0]
+        with _db_lock, _db() as conn:
+            try:
+                cur = conn.execute(
+                    "INSERT INTO users (name, email, password_hash, role, created_at, google_sub, password_set) "
+                    "VALUES (?, ?, ?, 'user', ?, ?, 0)", (name, who["email"], NO_PASSWORD, _now(), who["sub"]))
+            except sqlite3.IntegrityError:
+                raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists.")
+        _record_fail(new)  # counts sign-ups, not failures
+        activity.record("account.created", actor={"id": cur.lastrowid, "name": name}, detail="with Google")
+        user = {"id": cur.lastrowid, "disabled": 0, "totp_enabled": 0, "token_version": 0}
+    else:
+        user = _get_user_by_id(user["id"])
+    if user["disabled"]:
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            "This account has been blocked. Ask an administrator to restore it.")
+    if user["totp_enabled"]:
+        token = _token(user["id"], user["token_version"], "mfa", timedelta(minutes=MFA_TTL_MINUTES))
+        return {"mfa_required": True, "mfa_token": token}
+    return _signed_in(user["id"], "Google")
 
 
 def _use_recovery_code(conn, user: sqlite3.Row, code: str) -> bool:
@@ -518,13 +647,15 @@ def me(user: Dict = Depends(current_user)):
 
 @router.post("/password")
 def change_password(body: PasswordChangeIn, user: Dict = Depends(current_user)):
-    """A new password. Every other device is signed out; this one gets a new session."""
-    _password_guard(user, body.current_password, "the password was not changed")
+    """A new password (or a first one, for an account made with Google). Every
+    other device is signed out; this one gets a new session."""
+    _password_guard(user, body.current_password, "the password was not changed", body.google_credential)
     check_new_password(body.new_password, email=user["email"], name=user["name"])
-    if body.new_password == body.current_password:
+    if body.current_password and body.new_password == body.current_password:
         raise HTTPException(422, "The new password is the same as the old one.")
     with _db_lock, _db() as conn:
-        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(body.new_password), user["id"]))
+        conn.execute("UPDATE users SET password_hash = ?, password_set = 1 WHERE id = ?",
+                     (hash_password(body.new_password), user["id"]))
         _bump_version(conn, user["id"])
     activity.record("password.changed", actor=user)
     return _session(_public(_get_user_by_id(user["id"])))
@@ -542,7 +673,7 @@ def sign_out_everywhere(user: Dict = Depends(current_user)):
 @router.post("/me/delete")
 def delete_my_account(body: PasswordIn, user: Dict = Depends(current_user)):
     """Delete the account and everything kept for it (readings, reports)."""
-    _password_guard(user, body.password, "the account was not deleted")
+    _password_guard(user, body.password, "the account was not deleted", body.google_credential)
     with _db_lock, _db() as conn:
         if user["email"].lower() == _owner_email():
             raise HTTPException(status.HTTP_409_CONFLICT,
@@ -675,7 +806,8 @@ def reset_password(body: ResetIn):
             raise HTTPException(status.HTTP_400_BAD_REQUEST,
                                 "This link has expired or was already used. Ask for a new one.")
         check_new_password(body.new_password, email=row["email"], name=row["name"])
-        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(body.new_password), row["user_id"]))
+        conn.execute("UPDATE users SET password_hash = ?, password_set = 1 WHERE id = ?",
+                     (hash_password(body.new_password), row["user_id"]))
         _bump_version(conn, row["user_id"])
         conn.execute("DELETE FROM password_resets WHERE user_id = ?", (row["user_id"],))
         conn.execute("DELETE FROM login_fails WHERE key IN (?, ?)",
@@ -734,7 +866,7 @@ def two_step_enable(body: EnableTwoStepIn, user: Dict = Depends(current_user)):
 
 @router.post("/2fa/disable")
 def two_step_disable(body: DisableTwoStepIn, user: Dict = Depends(current_user)):
-    _password_guard(user, body.password, "two-step sign-in is still on")
+    _password_guard(user, body.password, "two-step sign-in is still on", body.google_credential)
     keys = [(f"m:{user['id']}", 5)]
     _check_throttle(keys, message="Too many wrong codes. Please wait {when} and try again.")
     with _db_lock, _db() as conn:
@@ -848,7 +980,8 @@ def admin_update_user(user_id: int, body: UserUpdateIn, admin: Dict = Depends(re
         if body.disabled is not None:
             conn.execute("UPDATE users SET disabled = ? WHERE id = ?", (1 if body.disabled else 0, user_id))
         if body.password is not None:
-            conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(body.password), user_id))
+            conn.execute("UPDATE users SET password_hash = ?, password_set = 1 WHERE id = ?",
+                         (hash_password(body.password), user_id))
             if target["id"] != admin["id"]:
                 _bump_version(conn, user_id)  # their open sessions end with the old password
         if body.reset_two_factor:

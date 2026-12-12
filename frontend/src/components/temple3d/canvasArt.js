@@ -6,7 +6,6 @@ import { aniso } from './device'
 
 export const TAMIL_FONT = '"Noto Serif Tamil", "Noto Sans Tamil", "Nirmala UI", serif'
 export const POEM = ['யாதும் ஊரே யாவரும் கேளிர்', 'தீதும் நன்றும் பிறர்தர வாரா']
-export const KURAL = ['அகர முதல எழுத்தெல்லாம் ஆதி', 'பகவன் முதற்றே உலகு']
 
 export async function fontsReady() {
   try {

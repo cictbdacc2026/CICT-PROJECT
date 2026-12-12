@@ -35,8 +35,14 @@ export const HIGH = TIER === 'high'
 // then shadow detail, then redraws the shadows less often. They are never
 // switched off while the scene runs: that rebuilds every surface's shader,
 // a visible pause. (The low tier has none from the start.)
+// A phone is light work for all its fine screen (a few hundred thousand of
+// the page's pixels): it starts a little sharper than the page and sharpens
+// up to its screen's own pixels (at most 2) while it keeps up.
 const screen = win?.devicePixelRatio || 1
-const top = HIGH ? Math.min(2, Math.max(1.5, screen)) : LITE ? 1.25 : Math.min(1.5, Math.max(1.25, screen))
+export const PHONE = small && media('(pointer: coarse)')
+const top = HIGH ? Math.min(2, Math.max(1.5, screen))
+  : PHONE ? Math.min(2, Math.max(1.25, screen))
+    : LITE ? 1.25 : Math.min(1.5, Math.max(1.25, screen))
 const ratios = [...new Set([top, 1.5, 1.25, 1].filter(r => r <= top))]
 export const QUALITY_STEPS = LITE
   ? ratios.map(ratio => ({ ratio, shadow: 0, every: 1 }))
@@ -50,7 +56,7 @@ export const QUALITY_STEPS = LITE
 // when the chip has room to spare (Stage3D), and steps down when it has not.
 const PIXEL_BUDGET = HIGH ? 3.7e6 : 2.6e6
 const area = win ? win.innerWidth * win.innerHeight : 0
-const wanted = HIGH ? top : LITE ? 1 : 1.25
+const wanted = HIGH ? top : PHONE ? Math.min(1.25, top) : LITE ? 1 : 1.25
 const startRatio = ratios.find(r => r <= wanted && area * r * r <= PIXEL_BUDGET) ?? ratios[ratios.length - 1]
 export const START_STEP = QUALITY_STEPS.findIndex(s => s.ratio === startRatio)
 export const START_RATIO = startRatio

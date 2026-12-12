@@ -1,4 +1,4 @@
-import { test, expect, api, json, READER, ADMIN } from './site.js'
+import { test, expect, api, json, READER, ADMIN, GOOGLE_TOKEN, standInGoogle } from './site.js'
 
 // The temple site (computers and tablets): the account panel, two-step sign-in,
 // the reports page, the sign-in steps and the set-a-new-password page.
@@ -60,6 +60,31 @@ test.describe('a reader\'s account panel', () => {
     await expect(page.locator('.sky-gate-form')).toBeVisible()
     expect(deleted).toBe(true)
     expect(await page.evaluate(() => localStorage.getItem('cict_session'))).toBeNull()
+  })
+
+  test.describe('made with Google, no password yet', () => {
+    test.use({ user: { ...READER, has_password: false, google: true } })
+    test('sets a first password, confirmed with Google', async ({ page }) => {
+      let sent = null
+      await standInGoogle(page)
+      await page.route(api('auth/password'), r => {
+        sent = JSON.parse(r.request().postData())
+        return json(r, 200, { token: 'stand-in-p', user: { ...READER, has_password: true, google: true } })
+      })
+      await page.goto('/')
+      await page.locator('.account-me').click()
+      const panel = page.getByRole('dialog').locator('.acct-panel')
+      await expect(panel.locator('input[type=password]')).toHaveCount(1) // no "present password"
+      await panel.locator('input[type=password]').fill('a-first-password-26')
+      await panel.locator('button[type=submit]').click()
+      await expect(panel.locator('.acct-error')).toContainText('Confirm with Google first')
+      expect(sent).toBeNull()
+      await panel.locator('.stand-in-google').click()
+      await expect(panel.locator('.acct-ok', { hasText: 'Confirmed with Google' })).toBeVisible()
+      await panel.locator('button[type=submit]').click()
+      await expect(panel.locator('.acct-ok', { hasText: 'sign in with it, or with Google' })).toBeVisible()
+      expect(sent).toEqual({ google_credential: GOOGLE_TOKEN, new_password: 'a-first-password-26' })
+    })
   })
 
   test.describe('in Tamil', () => {
@@ -161,6 +186,41 @@ test.describe('signing in', () => {
     await code.fill('654321')
     await code.press('Enter')
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cict_session') || 'null')?.token)).toBe('stand-in-3')
+  })
+
+  test('with Google: the button, then the two-step code', async ({ page }) => {
+    let sent = null
+    await standInGoogle(page)
+    await page.route(api('auth/google'), r => { sent = JSON.parse(r.request().postData()); return json(r, 200, { mfa_required: true, mfa_token: 'half-way' }) })
+    await page.route(api('auth/login/2fa'), r => json(r, 200, { token: 'stand-in-g', user: { ...READER, two_factor: true, google: true } }))
+
+    await page.goto('/')
+    await expect(page.locator('.sky-gate-form')).toBeVisible()
+    const button = page.locator('.sky-google .stand-in-google')
+    await expect(button).toHaveAttribute('data-text', 'signin_with')
+    await expect(page.locator('.sky-or')).toBeVisible()
+    await expect(page.locator('.sky-consent a')).toHaveCount(2) // a first Google sign-in makes the account
+    await page.locator('.sky-tabs button').nth(1).click()
+    await expect(button).toHaveAttribute('data-text', 'signup_with')
+    await page.locator('.sky-tabs button').nth(0).click()
+
+    await button.click()
+    expect(sent).toEqual({ credential: GOOGLE_TOKEN })
+    const code = page.locator('.sky-gate-form input[autocomplete=one-time-code]')
+    await expect(code).toBeVisible()
+    await code.fill('654321')
+    await code.press('Enter')
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('cict_session') || 'null')?.token)).toBe('stand-in-g')
+  })
+
+  test('without a Google client ID there is no Google button, and nothing is fetched from Google', async ({ page }) => {
+    const fromGoogle = []
+    page.on('request', r => { if (r.url().includes('accounts.google.com')) fromGoogle.push(r.url()) })
+    await page.goto('/')
+    await expect(page.locator('.sky-gate-form')).toBeVisible()
+    await page.waitForTimeout(500)
+    await expect(page.locator('.sky-google, .sky-or')).toHaveCount(0)
+    expect(fromGoogle).toEqual([])
   })
 
   test('registration links the privacy notice and the terms', async ({ page }) => {

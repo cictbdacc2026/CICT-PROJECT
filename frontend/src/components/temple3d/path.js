@@ -142,9 +142,10 @@ export function framePlaque(W, H, fovDeg, top = 72) {
 // height and a step away, square on to it, and sets it in the part of the
 // screen the chapter's card leaves free: beside the card on a wide screen,
 // above it on a tall one. `card` is the card's left edge (wide) or top edge
-// (tall), in pixels; the stand's top with the open manuscript spans about
-// SPREAD metres on screen, and the lectern below it shows too.
-const SPREAD = { w: 0.86, h: 0.62 }
+// (tall), in pixels; the open manuscript on its cloth spans about SPREAD
+// metres on screen (on a phone it fills the width, the board's edges just
+// beyond the screen's), and the lectern below it shows too.
+const SPREAD = { w: 0.72, h: 0.52 }
 const UP = new THREE.Vector3(0, 1, 0)
 const _m = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _d = new THREE.Vector3()
 export function frameStand(W, H, fovDeg, top = 72, card = {}) {
@@ -160,13 +161,15 @@ export function frameStand(W, H, fovDeg, top = 72, card = {}) {
   } else {
     const free = Math.max((card.top ?? H * 0.56) - top - 12, H * 0.24)
     cx = W / 2
-    cy = top + 6 + free * 0.46
-    ppm = Math.min(0.86 * W / SPREAD.w, 0.62 * free / SPREAD.h)
+    cy = top + 6 + free * 0.43
+    ppm = Math.min(1.0 * W / SPREAD.w, 0.7 * free / SPREAD.h)
   }
   const d = THREE.MathUtils.clamp(H / (2 * tv * ppm), 1.1, 3.2)
   const nx = (2 * cx) / W - 1, ny = 1 - (2 * cy) / H
   _m.copy(STAND.centre).applyMatrix4(boardMatrix)
-  const e = THREE.MathUtils.degToRad(29) // a standing reader looking down on the board
+  // a standing reader looking down on the board; on a tall screen leaning
+  // over it, so that the board, not the floor beyond, fills the screen
+  const e = THREE.MathUtils.degToRad(wide ? 30 : 48)
   const k = keys.filter(q => q.r === STAND_AT || q.r === STAND_END)
   k.forEach((key, i) => {
     const dist = d * (i ? 0.93 : 1) // a half step closer while it opens

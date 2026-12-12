@@ -1,5 +1,7 @@
+import { useEffect, useRef } from 'react'
 import { useLang } from '../i18n'
 import { SITE } from '../site'
+import { useBackStep } from './back'
 
 // Small pieces shared by the simple site's screens.
 
@@ -92,4 +94,60 @@ export function ActionBar({ children, note }) {
 
 export function Spinner({ label }) {
   return <span className="m-spin" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'} />
+}
+
+// A sheet that rises from the foot of the screen over the task, for a short
+// word before a step (how to photograph a stone) or a choice after one (what
+// to read). The page under it stays still; focus stays inside it and goes
+// back where it was when it closes. Back, Escape, the cross and a tap on the
+// shade close it, except where `onClose` is left out: then a choice is needed.
+// `focus` is a selector for what takes focus first.
+export function Sheet({ title, eyebrow, eyebrowTone, onClose, focus, children, foot, labelId }) {
+  const { t } = useLang()
+  const box = useRef(null)
+  const close = useRef(onClose)
+  close.current = onClose
+  useBackStep(!!onClose, () => close.current?.())
+  useEffect(() => {
+    const el = box.current
+    const before = document.activeElement
+    const root = document.documentElement
+    const was = root.style.overflow
+    root.style.overflow = 'hidden'
+    ;(el?.querySelector(focus || 'button') || el)?.focus({ preventScroll: true })
+    const key = e => {
+      if (e.key === 'Escape' && close.current) { e.preventDefault(); close.current() }
+      if (e.key !== 'Tab' || !el) return
+      const items = [...el.querySelectorAll('button:not(:disabled), summary, input:not(:disabled)')]
+      if (!items.length) return
+      const first = items[0], last = items[items.length - 1]
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('keydown', key)
+      root.style.overflow = was
+      before?.focus?.({ preventScroll: true })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return (
+    <div className="m-sheet-layer" onClick={e => { if (e.target === e.currentTarget) close.current?.() }}>
+      <div ref={box} className="m-sheet" role="dialog" aria-modal="true" aria-labelledby={labelId} tabIndex={-1}>
+        <span className="m-sheet-grip" aria-hidden="true" />
+        <header className="m-sheet-head">
+          <div>
+            {eyebrow && <p className={`m-sheet-eyebrow${eyebrowTone ? ` is-${eyebrowTone}` : ''}`}><span aria-hidden="true" />{eyebrow}</p>}
+            <h2 id={labelId} className="m-sheet-title">{title}</h2>
+          </div>
+          {onClose && (
+            <button type="button" className="m-icon-btn m-sheet-x" onClick={onClose} aria-label={t('Close', 'மூடு')}><Icon name="close" /></button>
+          )}
+        </header>
+        <div className="m-sheet-body">{children}</div>
+        {foot && <div className="m-sheet-foot">{foot}</div>}
+      </div>
+    </div>
+  )
 }

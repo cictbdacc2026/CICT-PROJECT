@@ -103,3 +103,7 @@ html.acct-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .acct-layer, .acct-dialog { animation: none; }
 }
+
+/* Google's own button, to confirm a change on an account made with Google
+   (account/GoogleButton.jsx, AccountParts.jsx) */
+.g-signin { display: flex; justify-content: flex-start; min-height: 40px; color-scheme: light; }

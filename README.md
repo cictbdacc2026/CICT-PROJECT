@@ -10,15 +10,18 @@ to the visitor's account.
 
 **Two sites at one address** (`frontend/`, React 18 + Vite 5):
 
-- **The temple site** for computers and tablets: the visitor signs in at a gate
+- **The temple site** for computers, tablets and phones: the visitor signs in at a gate
   in the sky and walks, by scrolling, through a 3D temple (React Three Fiber /
   three.js) to the reading workspace. The 3D quality follows the device
   (`src/components/temple3d/device.js`): high-end machines get the sharpest
   rendering, and any device that cannot hold its frame rate steps down
   smoothly while it runs. Machines without usable graphics get the same site
   over a painted sky.
-- **The phone site** (`src/mobile/`): the reading workstation alone, no 3D,
-  for phones and phone-sized windows. Installable on a home screen.
+- **The phone site** (`src/mobile/`): the reading workstation alone, no 3D.
+  Kept as a backup: phones too weak for 3D get it, and `PHONE_SITE=simple`
+  (in `.env`, no rebuild) gives it to every phone; `?site=simple` switches
+  one phone for testing (`docs/production.md`, section 7.2). Installable on a
+  home screen.
 - **Administrators' tools** on either: user accounts, the correction memory
   and the training dataset.
 
@@ -40,7 +43,7 @@ graph TD
 | File | Role |
 |---|---|
 | `backend/main.py` | API, reading pipeline, correction memory |
-| `backend/auth.py` | Accounts (SQLite, JWT), saved readings, user management |
+| `backend/auth.py` | Accounts (SQLite, JWT; optional Sign in with Google), saved readings, user management |
 | `backend/line_finder.py` | Finds the lines of text on a photo |
 | `backend/segmentation.py` | Glyph segmentation (YOLOv8 `models/best.pt` and contours) |
 | `backend/classifier.py` | Glyph classifier (`models/ancient_tamil_classifier.pth`) |

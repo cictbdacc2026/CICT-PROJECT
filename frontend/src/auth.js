@@ -35,7 +35,7 @@ export const signOut = () => write(null)
 // Every request to the backend carries the token; a 401 from it ends the session.
 const isBackend = url => typeof url === 'string' && url.startsWith(BACKEND_URL)
 // calls made before there is a session: their 401 is a wrong password or code, not an ended session
-const isAuthCall = url => isBackend(url) && /\/auth\/(login|login\/2fa|register|forgot|reset|reset\/check|config)$/.test(url)
+const isAuthCall = url => isBackend(url) && /\/auth\/(login|login\/2fa|google|register|forgot|reset|reset\/check|config)$/.test(url)
 
 // The connection banner (ConnectionBanner.jsx) listens for these: the backend
 // did not answer at all (not an error reply: no reply), or answered again.
@@ -135,16 +135,25 @@ export async function signIn(email, password) {
   return s
 }
 
+// With Google: the ID token Google's button gave (account/GoogleButton.jsx).
+// The first time it makes the account. Two-step sign-in still asks for its code.
+export async function signInGoogle(credential) {
+  const s = await call('/auth/google', { credential })
+  if (s.mfa_required) return s
+  write(s)
+  return s
+}
+
 export async function signInCode(mfaToken, code) {
   const s = await call('/auth/login/2fa', { mfa_token: mfaToken, code: code.trim() })
   write(s)
   return s
 }
 
-// What this server offers at sign-in ({ password_reset }), asked once per visit.
+// What this server offers at sign-in ({ password_reset, google_client_id }), asked once per visit.
 let config = null
 export const getAuthConfig = () => {
-  config ||= call('/auth/config').catch(() => { config = null; return { password_reset: false } })
+  config ||= call('/auth/config').catch(() => { config = null; return { password_reset: false, google_client_id: null } })
   return config
 }
 export const forgotPassword = email => call('/auth/forgot', { email })
@@ -171,9 +180,14 @@ export async function refreshSession() {
   }
 }
 
-// The signed-in visitor's own account
-export async function changePassword(currentPassword, newPassword) {
-  const s = await call('/auth/password', { current_password: currentPassword, new_password: newPassword })
+// The signed-in visitor's own account. A serious change is confirmed with the
+// password, or, for an account made with Google (user.has_password false),
+// with a fresh Google ID token instead.
+const confirmWith = (password, google) => (google ? { google_credential: google } : { password: password || undefined })
+export async function changePassword(currentPassword, newPassword, google) {
+  const s = await call('/auth/password', google
+    ? { google_credential: google, new_password: newPassword }
+    : { current_password: currentPassword, new_password: newPassword })
   write(s) // a new session: the old one, and every other device's, has ended
   return s
 }
@@ -181,8 +195,8 @@ export async function signOutEverywhere() {
   await call('/auth/logout-all', {})
   write(null)
 }
-export async function deleteAccount(password) {
-  await call('/auth/me/delete', { password })
+export async function deleteAccount(password, google) {
+  await call('/auth/me/delete', confirmWith(password, google))
   write(null)
 }
 export const exportMyData = () => call('/auth/readings/export')
@@ -192,8 +206,8 @@ export async function twoStepEnable(code) {
   if (session) write({ ...session, user: { ...session.user, two_factor: true } })
   return d
 }
-export async function twoStepDisable(password, code) {
-  const d = await call('/auth/2fa/disable', { password, code: code.trim() })
+export async function twoStepDisable(password, code, google) {
+  const d = await call('/auth/2fa/disable', { ...confirmWith(password, google), code: code.trim() })
   if (session) write({ ...session, user: { ...session.user, two_factor: false } })
   return d
 }

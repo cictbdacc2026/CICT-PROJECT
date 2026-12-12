@@ -471,6 +471,116 @@ html.is-simple-site body { margin: 0; background: #f6f1e7; }
 .m-disclose > .m-body { font-size: 0.9375rem; }
 .m-pane-main > .m-btn--danger { margin-top: 1.75rem; }
 
+/* ── Continue with Google (account/GoogleButton.jsx): Google's own button ── */
+.m-app .g-signin { display: flex; justify-content: center; min-height: 40px; color-scheme: light; }
+.m-app .m-google { margin-top: 1.25rem; }
+.m-or {
+  display: flex; align-items: center; gap: 0.75rem; margin-top: 1.25rem;
+  font-size: 0.8125rem; font-weight: 600; color: var(--ink-3);
+}
+.m-or::before, .m-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+/* in the account tab: the button that confirms a change */
+.m-app .m-acct-form .g-signin { justify-content: flex-start; }
+
+/* ── Sheets (ui.jsx Sheet): the photo guide, the choice of what to read ── */
+.m-sheet-layer {
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding-top: calc(var(--safe-t) + 0.75rem);
+  background: rgba(43, 33, 24, 0.44);
+  animation: m-shade-in 0.2s ease;
+  overscroll-behavior: contain;
+}
+.m-sheet {
+  display: flex; flex-direction: column;
+  width: min(100%, var(--col)); max-height: 100%;
+  border-radius: 22px 22px 0 0; background: var(--sheet);
+  box-shadow: 0 -10px 40px rgba(43, 33, 24, 0.18);
+  animation: m-sheet-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  outline: none;
+}
+.m-sheet-grip { flex: none; align-self: center; width: 2.5rem; height: 0.25rem; margin-top: 0.5rem; border-radius: 2px; background: var(--sunk-2); }
+.m-sheet-head { flex: none; display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.75rem 0.5rem 0.5rem var(--pad); }
+.m-sheet-head > div { flex: 1; min-width: 0; padding-top: 0.25rem; }
+.m-sheet-x { flex: none; margin-top: -0.25rem; color: var(--ink-2); }
+.m-sheet-eyebrow { display: flex; align-items: flex-start; gap: 0.5rem; line-height: 1.45; font-size: 0.8125rem; font-weight: 600; color: var(--ink-3); }
+.m-sheet-eyebrow > span { flex: none; width: 0.5rem; height: 0.5rem; margin-top: 0.47em; border-radius: 50%; background: var(--accent); }
+.m-sheet-eyebrow.is-ok > span { background: var(--ok); }
+.m-sheet-eyebrow.is-warn > span { background: #b7791f; }
+.m-sheet-title { margin-top: 0.25rem; font-family: var(--serif); font-size: 1.375rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; text-wrap: balance; }
+:lang(ta) .m-sheet-title { font-size: 1.1875rem; line-height: 1.5; letter-spacing: 0; }
+.m-sheet-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: 0.25rem var(--pad) 1rem;
+}
+.m-sheet-body:last-child { padding-bottom: calc(1.25rem + var(--safe-b)); }
+.m-sheet-foot { flex: none; padding: 0.75rem var(--pad) calc(0.75rem + var(--safe-b)); border-top: 1px solid var(--line); background: var(--sheet); }
+.m-sheet-note { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; font-size: 0.8438rem; line-height: 1.45; color: var(--ink-2); }
+.m-sheet-note .m-icon { flex: none; width: 1.125rem; height: 1.125rem; margin-top: 0.0625rem; color: var(--accent-ink); }
+/* side by side where both fit; else stacked, the main one last, nearest the thumb */
+.m-sheet-actions { display: flex; flex-wrap: wrap; gap: 0.625rem; }
+.m-sheet-actions .m-btn { flex: 1 1 auto; padding: 0.5rem 1rem; }
+.m-sheet-actions .m-btn--grow { flex: 999 1 13.5rem; padding: 0.5rem 0.875rem; }
+
+/* the photo guide: the drawing of a good photo, then four tips */
+.m-guide-figure {
+  display: flex; align-items: center; gap: 0.875rem;
+  padding: 0.75rem 0.875rem; border-radius: 14px; background: var(--sunk);
+}
+.m-guide-art { flex: none; width: 7rem; height: auto; overflow: visible; }
+.m-guide-art .stone { fill: #dcc29b; stroke: rgba(96, 64, 32, 0.35); stroke-width: 1; }
+.m-guide-art .letters { fill: none; stroke: #6e4a26; stroke-width: 5; stroke-linecap: round; }
+.m-guide-art .frame path { fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.m-guide-art .sun circle { fill: #e9b949; }
+.m-guide-art .sun path { fill: none; stroke: #c9962e; stroke-width: 2; stroke-linecap: round; }
+.m-guide-figure figcaption { font-family: var(--serif); font-size: 0.9688rem; font-style: italic; line-height: 1.4; color: var(--ink-2); }
+:lang(ta) .m-guide-figure figcaption { font-family: var(--ta-serif); font-style: normal; font-size: 0.9375rem; line-height: 1.6; }
+.m-guide-tips { margin-top: 0.5rem; }
+.m-guide-tips li { display: flex; gap: 0.875rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+.m-guide-tips li:last-child { border-bottom: 0; padding-bottom: 0; }
+.m-guide-icon {
+  flex: none; width: 2.25rem; height: 2.25rem; padding: 0.4375rem; border-radius: 10px;
+  background: var(--accent-soft); fill: none; stroke: var(--accent-ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+.m-guide-tips strong { display: block; font-size: 0.9688rem; font-weight: 600; }
+.m-guide-tips strong + span { display: block; margin-top: 0.125rem; font-size: 0.9063rem; line-height: 1.5; color: var(--ink-2); }
+
+/* the three ways to read */
+.m-options { display: grid; gap: 0.625rem; }
+.m-option {
+  display: flex; align-items: center; gap: 0.875rem; width: 100%; min-height: 4.5rem;
+  padding: 0.875rem 0.75rem 0.875rem 0.875rem; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--sheet); color: var(--ink); text-align: left;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  touch-action: manipulation;
+}
+.m-option.is-best { border-color: #d9a68c; background: #fff7f0; box-shadow: 0 0 0 1px #d9a68c; }
+.m-option:active:not(:disabled) { transform: scale(0.985); background: var(--sunk); }
+.m-option:disabled { opacity: 0.5; }
+.m-option-text { display: grid; gap: 0.1875rem; flex: 1; min-width: 0; }
+.m-option-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+.m-option-head strong { font-size: 1.0313rem; font-weight: 600; }
+.m-option-badge { padding: 0.125rem 0.5rem; border-radius: 999px; background: var(--accent); color: #fff; font-size: 0.75rem; font-weight: 600; line-height: 1.4; }
+.m-option-what { font-size: 0.9063rem; line-height: 1.45; color: var(--ink-2); }
+.m-option-points { font-size: 0.8125rem; line-height: 1.45; color: var(--ink-3); }
+.m-option-go { flex: none; width: 1.25rem; height: 1.25rem; color: var(--ink-3); transform: rotate(-90deg); }
+.m-mode-icon { flex: none; width: 2.5rem; height: 1.75rem; overflow: visible; }
+.m-mode-icon line { stroke: rgba(143, 52, 23, 0.4); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 1.5 3.6; }
+.m-mode-icon line.is-on { stroke: var(--accent); stroke-dasharray: none; }
+.m-mode-icon rect { fill: rgba(161, 61, 30, 0.08); stroke: var(--accent); stroke-width: 1.3; stroke-dasharray: 3 2; }
+.m-sheet .m-why { margin-top: 1rem; }
+@media (hover: hover) {
+  .m-option:hover:not(:disabled) { border-color: var(--field-line); }
+}
+/* a phone on its side: the sheet uses the full height, the drawing gets smaller */
+@media (max-height: 30rem) {
+  .m-sheet-layer { padding-top: calc(var(--safe-t) + 0.25rem); }
+  .m-sheet-grip { display: none; }
+  .m-guide-art { width: 5rem; }
+}
+@keyframes m-shade-in { from { opacity: 0; } }
+@keyframes m-sheet-in { from { transform: translateY(100%); } }
+
 /* ── Motion ── */
 @keyframes m-spin { to { transform: rotate(360deg); } }
 @keyframes m-pulse { 50% { opacity: 0.45; } }

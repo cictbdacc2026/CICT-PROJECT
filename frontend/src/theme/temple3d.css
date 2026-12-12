@@ -75,6 +75,13 @@
 .tj-title-line + .tj-title-line .tj-word--l { transform: translateX(calc(var(--split) * -52vw)) translateY(calc(var(--split) * 8vh)) scale(calc(1 + var(--split) * 2.2)); }
 .tj-title-line + .tj-title-line .tj-word--r { transform: translateX(calc(var(--split) * 52vw)) translateY(calc(var(--split) * 8vh)) scale(calc(1 + var(--split) * 2.2)); }
 
+/* A phone on its side is wide but short: the title is sized by the height too,
+   so it stays clear of the line under the gateway */
+@media (max-height: 560px) and (orientation: landscape) {
+  .tj-title { font-size: min(clamp(1.9rem, 8.2vw, 7.4rem), var(--title-max, 100vw), 12.5svh); }
+  .tj-kicker { margin-bottom: 0.25rem; }
+}
+
 /* Over the gateway: an italic line, a letter-spaced line and the scroll cue. */
 .tj-tagline {
   position: absolute; left: 50%; bottom: clamp(1rem, 3vh, 2rem); transform: translateX(-50%);
@@ -97,6 +104,13 @@
 }
 .tj-scroll::after { content: ''; display: block; width: 1px; height: 2.25rem; margin: 0.6rem auto 0; background: currentColor; animation: tj-cue 2.2s ease-in-out infinite; transform-origin: top; }
 @keyframes tj-cue { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
+@media (max-height: 560px) and (orientation: landscape) {
+  .tj-tagline { bottom: 0.6rem; }
+  .tj-lede { font-size: clamp(1.05rem, 2.1vw, 1.35rem); }
+  .tj-meta { margin-top: 0.3rem; }
+  .tj-scroll { margin-top: 0.5rem; }
+  .tj-scroll::after { height: 1.1rem; margin-top: 0.35rem; }
+}
 .tj-skips {
   position: absolute; right: clamp(1rem, 2.2vw, 2.25rem); bottom: 1.5rem;
   display: flex; gap: 1.25rem; color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
@@ -317,6 +331,16 @@ html.tj-locked, html.tj-locked body { overflow: hidden; overscroll-behavior: non
 }
 .sky-link:hover { color: #fff0c8; text-decoration-thickness: 2px; }
 .sky-forgot { justify-self: end; margin-top: 0.1rem; }
+/* "or", then Google's own button (account/GoogleButton.jsx). Google draws it
+   in a frame of its own: a light colour scheme here keeps that frame clear
+   (under this pane's dark scheme the browser would paint it a solid box). */
+.sky-or {
+  display: flex; align-items: center; gap: 0.75rem; margin: -0.1rem 0 -0.3rem;
+  font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(255, 240, 214, 0.72);
+}
+.sky-or::before, .sky-or::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.3)); }
+.sky-or::after { background: linear-gradient(90deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0)); }
+.sky-google { display: flex; justify-content: center; min-height: 40px; color-scheme: light; }
 .sky-consent { margin: -0.2rem 0 0; text-align: center; font-size: 0.75rem; line-height: 1.5; color: rgba(255, 240, 214, 0.8); }
 .sky-consent a { color: #f3d48d; text-underline-offset: 2px; }
 .sky-sent {
@@ -332,6 +356,18 @@ html.tj-locked, html.tj-locked body { overflow: hidden; overscroll-behavior: non
   .sky-enter { font-size: 0.98rem; letter-spacing: 0.1em; }
 }
 .sky-field input:focus-visible { outline: none; }
+/* a short screen beside a wide one (a 768-pixel laptop): the pane tightens so
+   Enter and Google's button both show without scrolling; the closing note,
+   which only reassures, gives way (it comes back when the server is waking) */
+@media (max-height: 840px) and (min-width: 601px) {
+  .sky-gate { margin-top: clamp(0.6rem, 1.8vh, 1.2rem); }
+  .sky-gate-form { gap: 0.72rem; padding: 1.1rem 1.5rem 1rem; }
+  .sky-gate-title { margin-top: 0.1rem; font-size: 1.4rem; }
+  .sky-orn { margin-top: -0.4rem; margin-bottom: 0; }
+  .sky-field input { height: 2.65rem; }
+  .sky-enter { min-height: 2.8rem; }
+  .sky-note:not(.is-waking) { display: none; }
+}
 
 /* the tagline and skip links wait for the gate, then rise into place */
 .tj-tagline.is-waiting, .tj-skips.is-waiting { visibility: hidden; }
@@ -583,6 +619,16 @@ html.tj-locked, html.tj-locked body { overflow: hidden; overscroll-behavior: non
 .tj-ws-open .site-header--overlay .site-nav button[aria-current="page"] { border-bottom-color: color-mix(in srgb, #8c5a17 calc(var(--hdr) * 100%), #e8cf95); }
 .tj-ws-open .site-header--overlay .lang-switch button[aria-pressed="true"] { background: color-mix(in srgb, #2a2119 calc(var(--hdr) * 100%), #f3d48d); color: color-mix(in srgb, #fffaf0 calc(var(--hdr) * 100%), #2a190a); }
 .tj-ws-open .site-header--overlay .brand-progress { display: none; }
+/* on a phone the bar's few words sit right over the busiest stone of the
+   tower and the hall: once the walk begins a soft shade behind them keeps them
+   readable (not on the light bar of the workspace) */
+@media (max-width: 900px) {
+  .site-header--overlay::before {
+    content: ''; position: absolute; inset: 0 0 -2.75rem; z-index: -1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(16, 11, 7, calc(var(--brand) * 0.5)), rgba(16, 11, 7, calc(var(--brand) * 0.22)) 55%, transparent);
+  }
+  .site-header--overlay.is-solid::before, .tj-ws-open .site-header--overlay::before { display: none; }
+}
 /* past the title the Tamil name has faded out; on phones it would still hold
    two lines of the bar's height (tj-inside: set by TempleJourney) */
 .tj-inside .site-header--overlay .brand-ta { display: none; }

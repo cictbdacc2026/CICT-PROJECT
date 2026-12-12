@@ -6,6 +6,7 @@ import {
 } from '../auth'
 import { SITE } from '../site'
 import { LEGAL } from './legal'
+import GoogleButton from './GoogleButton'
 
 // What a signed-in visitor can do with their own account, written once for
 // both sites. Each part takes a `look`: the class names of the site it sits
@@ -13,6 +14,9 @@ import { LEGAL } from './legal'
 // the behaviour is the same everywhere and only the styling differs.
 //
 //   look = { form, field, hint, error, actions, btn, primary, danger, quiet, ok, pw, pwShow, lede }
+//
+// An account made with Google has no password until its owner sets one
+// (user.has_password false): its serious changes are confirmed with Google.
 
 export { LEGAL }
 
@@ -38,6 +42,32 @@ function PasswordInput({ look, id, value, onChange, autoComplete, invalid, descr
   )
 }
 
+// no password: the account was made with Google (sessions from before this was known have one)
+export const withoutPassword = user => user?.has_password === false
+
+// For an account without a password: Google's button, to confirm who is
+// asking. Its token goes to the server with the change, which checks that it
+// is fresh and from the Google account joined to this one.
+function GoogleConfirm({ look, credential, onCredential }) {
+  const { t } = useLang()
+  if (credential) {
+    return (
+      <p className={look.ok} role="status">
+        {t('Confirmed with Google.', 'Google மூலம் உறுதிசெய்யப்பட்டது.')}
+      </p>
+    )
+  }
+  return (
+    <div className={look.field}>
+      <p className={look.hint}>{t('This account signs in with Google and has no password. Confirm with Google to go on.',
+        'இந்தக் கணக்கு Google மூலம் உள்நுழைகிறது; இதற்குக் கடவுச்சொல் இல்லை. தொடர Google மூலம் உறுதிசெய்யுங்கள்.')}</p>
+      <GoogleButton onCredential={onCredential} text="continue_with" className={look.google || 'g-signin'}
+        fallback={<p className={look.error}>{t('Google sign-in is not available just now. Use “Forgot password?” on the sign-in screen to set a password, or ask an administrator.',
+          'Google உள்நுழைவு இப்போது கிடைக்கவில்லை. கடவுச்சொல் அமைக்க உள்நுழைவுத் திரையில் “கடவுச்சொல் மறந்ததா?” என்பதைப் பயன்படுத்துங்கள், அல்லது ஒரு நிர்வாகியைக் கேளுங்கள்.')}</p>} />
+    </div>
+  )
+}
+
 function ErrorLine({ look, id, error }) {
   // always in the page, so a screen reader hears the message the moment it appears
   return <p id={id} className={look.error} role="alert" hidden={!error}>{error || ''}</p>
@@ -48,7 +78,10 @@ function ErrorLine({ look, id, error }) {
 export function ChangePassword({ look }) {
   const { t } = useLang()
   const ids = useId()
+  const user = useSession()?.user
+  const first = withoutPassword(user) // setting a first password
   const [current, setCurrent] = useState('')
+  const [google, setGoogle] = useState(null)
   const [next, setNext] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -57,34 +90,42 @@ export function ChangePassword({ look }) {
     e.preventDefault()
     if (busy) return
     setError(null); setDone(false)
-    if (!current) return setError(t('Enter your present password.', 'இப்போதைய கடவுச்சொல்லை உள்ளிடுங்கள்.'))
+    if (first && !google) return setError(t('Confirm with Google first.', 'முதலில் Google மூலம் உறுதிசெய்யுங்கள்.'))
+    if (!first && !current) return setError(t('Enter your present password.', 'இப்போதைய கடவுச்சொல்லை உள்ளிடுங்கள்.'))
     if (next.length < 8) return setError(t('The new password needs at least 8 characters.', 'புதிய கடவுச்சொல்லில் குறைந்தது 8 எழுத்துகள் வேண்டும்.'))
     setBusy(true)
     try {
-      await changePassword(current, next)
-      setCurrent(''); setNext(''); setDone(true)
+      await changePassword(current, next, first ? google : undefined)
+      setCurrent(''); setNext(''); setGoogle(null); setDone(true)
     } catch (err) {
       setError(err.message)
+      if (first) setGoogle(null) // a Google confirmation is used once
     }
     setBusy(false)
   }
   return (
     <form className={look.form} onSubmit={submit} noValidate>
+      {first ? (
+        <GoogleConfirm look={look} credential={google} onCredential={c => { setGoogle(c); setError(null) }} />
+      ) : (
+        <div className={look.field}>
+          <label htmlFor={`${ids}-cur`}>{t('Present password', 'இப்போதைய கடவுச்சொல்')}</label>
+          <PasswordInput look={look} id={`${ids}-cur`} value={current} onChange={setCurrent} autoComplete="current-password" />
+        </div>
+      )}
       <div className={look.field}>
-        <label htmlFor={`${ids}-cur`}>{t('Present password', 'இப்போதைய கடவுச்சொல்')}</label>
-        <PasswordInput look={look} id={`${ids}-cur`} value={current} onChange={setCurrent} autoComplete="current-password" />
-      </div>
-      <div className={look.field}>
-        <label htmlFor={`${ids}-new`}>{t('New password', 'புதிய கடவுச்சொல்')}</label>
+        <label htmlFor={`${ids}-new`}>{first ? t('A password for this account', 'இந்தக் கணக்கிற்கு ஒரு கடவுச்சொல்') : t('New password', 'புதிய கடவுச்சொல்')}</label>
         <PasswordInput look={look} id={`${ids}-new`} value={next} onChange={setNext} autoComplete="new-password" describedBy={`${ids}-hint`} />
         <p id={`${ids}-hint`} className={look.hint}>{t('8 or more characters. Every other device you are signed in on is signed out.',
           'குறைந்தது 8 எழுத்துகள். நீங்கள் உள்நுழைந்துள்ள மற்ற எல்லாச் சாதனங்களிலிருந்தும் வெளியேற்றப்படுவீர்கள்.')}</p>
       </div>
       <ErrorLine look={look} error={error} />
-      <p className={look.ok} role="status">{done ? t('Password changed.', 'கடவுச்சொல் மாற்றப்பட்டது.') : ''}</p>
+      <p className={look.ok} role="status">{!done ? '' : user?.google
+        ? t('Password saved. You can sign in with it, or with Google.', 'கடவுச்சொல் சேமிக்கப்பட்டது. இனி இதைக் கொண்டோ Google மூலமோ உள்நுழையலாம்.')
+        : t('Password changed.', 'கடவுச்சொல் மாற்றப்பட்டது.')}</p>
       <div className={look.actions}>
         <button type="submit" className={look.primary} disabled={busy}>
-          {busy ? t('Changing…', 'மாற்றப்படுகிறது…') : t('Change password', 'கடவுச்சொல்லை மாற்று')}
+          {busy ? t('Saving…', 'சேமிக்கப்படுகிறது…') : first ? t('Set password', 'கடவுச்சொல்லை அமை') : t('Change password', 'கடவுச்சொல்லை மாற்று')}
         </button>
       </div>
     </form>
@@ -199,24 +240,28 @@ export function SignOutEverywhere({ look }) {
 export function DeleteAccount({ look }) {
   const { t } = useLang()
   const ids = useId()
+  const noPassword = withoutPassword(useSession()?.user)
   const [open, setOpen] = useState(false)
   const [password, setPassword] = useState('')
+  const [google, setGoogle] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const opener = useRef(null)
   const submit = async e => {
     e.preventDefault()
     if (busy) return
-    if (!password) return setError(t('Enter your password to confirm.', 'உறுதிசெய்ய உங்கள் கடவுச்சொல்லை உள்ளிடுங்கள்.'))
+    if (noPassword && !google) return setError(t('Confirm with Google first.', 'முதலில் Google மூலம் உறுதிசெய்யுங்கள்.'))
+    if (!noPassword && !password) return setError(t('Enter your password to confirm.', 'உறுதிசெய்ய உங்கள் கடவுச்சொல்லை உள்ளிடுங்கள்.'))
     setBusy(true); setError(null)
     try {
-      await deleteAccount(password) // the session ends: the site returns to its sign-in
+      await deleteAccount(password, noPassword ? google : undefined) // the session ends: the site returns to its sign-in
     } catch (err) {
       setError(err.message)
+      setGoogle(null)
       setBusy(false)
     }
   }
-  const close = () => { setOpen(false); setPassword(''); setError(null); requestAnimationFrame(() => opener.current?.focus()) }
+  const close = () => { setOpen(false); setPassword(''); setGoogle(null); setError(null); requestAnimationFrame(() => opener.current?.focus()) }
   if (!open) {
     return (
       <div className={look.form}>
@@ -233,10 +278,14 @@ export function DeleteAccount({ look }) {
       <p className={look.lede}><strong>{t('This cannot be undone.', 'இதைத் திரும்பப் பெற முடியாது.')}</strong>{' '}
         {t('Your account, every saved reading and any reports you sent are deleted at once. Download your readings first if you want to keep them.',
           'உங்கள் கணக்கு, சேமித்த ஒவ்வொரு வாசிப்பும், நீங்கள் அனுப்பிய புகார்களும் உடனே நீக்கப்படும். வாசிப்புகளை வைத்திருக்க விரும்பினால் முதலில் பதிவிறக்குங்கள்.')}</p>
-      <div className={look.field}>
-        <label htmlFor={`${ids}-pw`}>{t('Your password, to confirm', 'உறுதிசெய்ய உங்கள் கடவுச்சொல்')}</label>
-        <PasswordInput look={look} id={`${ids}-pw`} value={password} onChange={setPassword} autoComplete="current-password" autoFocus />
-      </div>
+      {noPassword ? (
+        <GoogleConfirm look={look} credential={google} onCredential={c => { setGoogle(c); setError(null) }} />
+      ) : (
+        <div className={look.field}>
+          <label htmlFor={`${ids}-pw`}>{t('Your password, to confirm', 'உறுதிசெய்ய உங்கள் கடவுச்சொல்')}</label>
+          <PasswordInput look={look} id={`${ids}-pw`} value={password} onChange={setPassword} autoComplete="current-password" autoFocus />
+        </div>
+      )}
       <ErrorLine look={look} error={error} />
       <div className={look.actions}>
         <button type="button" className={look.btn} onClick={close} disabled={busy}>{t('Keep my account', 'கணக்கை வைத்திரு')}</button>
@@ -258,6 +307,8 @@ export function TwoStep({ look }) {
   const ids = useId()
   const session = useSession()
   const on = !!session?.user?.two_factor
+  const noPassword = withoutPassword(session?.user)
+  const [google, setGoogle] = useState(null)
   const [stage, setStage] = useState('idle') // idle | setup | codes | off
   const [setup, setSetup] = useState(null)
   const [codes, setCodes] = useState(null)
@@ -265,7 +316,7 @@ export function TwoStep({ look }) {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  const reset = () => { setStage('idle'); setSetup(null); setCode(''); setPassword(''); setError(null) }
+  const reset = () => { setStage('idle'); setSetup(null); setCode(''); setPassword(''); setGoogle(null); setError(null) }
 
   const begin = async () => {
     setBusy(true); setError(null)
@@ -285,8 +336,9 @@ export function TwoStep({ look }) {
   const disable = async e => {
     e.preventDefault()
     if (busy) return
+    if (noPassword && !google) { setError(t('Confirm with Google first.', 'முதலில் Google மூலம் உறுதிசெய்யுங்கள்.')); return }
     setBusy(true); setError(null)
-    try { await twoStepDisable(password, code); reset() } catch (err) { setError(err.message) }
+    try { await twoStepDisable(password, code, noPassword ? google : undefined); reset() } catch (err) { setError(err.message); setGoogle(null) }
     setBusy(false)
   }
   const codeField = (
@@ -345,10 +397,14 @@ export function TwoStep({ look }) {
   if (stage === 'off') {
     return (
       <form className={look.form} onSubmit={disable} noValidate>
-        <div className={look.field}>
-          <label htmlFor={`${ids}-pw`}>{t('Your password', 'உங்கள் கடவுச்சொல்')}</label>
-          <PasswordInput look={look} id={`${ids}-pw`} value={password} onChange={setPassword} autoComplete="current-password" autoFocus />
-        </div>
+        {noPassword ? (
+          <GoogleConfirm look={look} credential={google} onCredential={c => { setGoogle(c); setError(null) }} />
+        ) : (
+          <div className={look.field}>
+            <label htmlFor={`${ids}-pw`}>{t('Your password', 'உங்கள் கடவுச்சொல்')}</label>
+            <PasswordInput look={look} id={`${ids}-pw`} value={password} onChange={setPassword} autoComplete="current-password" autoFocus />
+          </div>
+        )}
         {codeField}
         <ErrorLine look={look} error={error} />
         <div className={look.actions}>

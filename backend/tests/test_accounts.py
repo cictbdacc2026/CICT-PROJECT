@@ -12,7 +12,7 @@ def test_register_and_me(client):
     r = client.get("/auth/me", headers=bearer(s["token"]))
     assert r.status_code == 200
     assert r.json()["user"] == {"id": s["user"]["id"], "name": "Meena", "email": "meena@example.test",
-                                "role": "user", "two_factor": False}
+                                "role": "user", "two_factor": False, "has_password": True, "google": False}
     assert r.headers["cache-control"] == "no-store"
 
 
@@ -174,7 +174,7 @@ def test_two_step_turn_off_and_admin_reset(client):
 # ── Forgotten password ──────────────────────────────────────────────────────
 
 def test_forgot_password_off_without_email(client):
-    assert client.get("/auth/config").json() == {"password_reset": False}
+    assert client.get("/auth/config").json()["password_reset"] is False
     assert client.post("/auth/forgot", json={"email": "meena@example.test"}).status_code == 503
 
 
@@ -184,7 +184,7 @@ def test_forgot_and_reset_password(client, monkeypatch):
     monkeypatch.setenv("APP_URL", "https://site.example/")
     sent = []
     monkeypatch.setattr(mailer, "send", lambda to, subject, text: sent.append((to, text)) or True)
-    assert client.get("/auth/config").json() == {"password_reset": True}
+    assert client.get("/auth/config").json()["password_reset"] is True
 
     s = register(client)
     unknown = client.post("/auth/forgot", json={"email": "nobody@example.test"})

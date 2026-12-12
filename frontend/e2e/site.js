@@ -26,19 +26,23 @@ function serveDist(route) {
 }
 
 export const test = base.extend({
-  // who is signed in when the page opens (null: nobody), and the site's language
+  // who is signed in when the page opens (null: nobody), the site's language,
+  // and which site a phone gets ('simple': the phone site kept as a backup,
+  // as ?site=simple sets it; null: the site's own choice)
   user: [null, { option: true }],
   lang: ['en', { option: true }],
+  site: [null, { option: true }],
 
-  context: async ({ context, user, lang }, use) => {
+  context: async ({ context, user, lang, site }, use) => {
     if (!fs.existsSync(path.join(DIST, 'index.html'))) throw new Error('Build the site first: npm run build')
     await context.route(/.*/, r => r.abort('blockedbyclient'))
     await context.route(SITE, serveDist)
-    await context.addInitScript(([u, l]) => {
+    await context.addInitScript(([u, l, s]) => {
       localStorage.setItem('tirs-lang', l)
+      if (s) localStorage.setItem('cict_site', s)
       if (u) localStorage.setItem('cict_session', JSON.stringify({ token: 'stand-in', user: u }))
       document.addEventListener('securitypolicyviolation', e => console.error(`CSP blocked ${e.violatedDirective} ${e.blockedURI}`))
-    }, [user, lang])
+    }, [user, lang, site])
     await context.route(api('health'), r => json(r, 200, { status: 'ok', model_loaded: true }))
     await context.route(api('auth/config'), r => json(r, 200, { password_reset: true }))
     await context.route(api('auth/me'), r => json(r, 200, { user }))
@@ -78,3 +82,26 @@ export async function samplePhoto(page) {
   })
   return { name: 'stone.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') }
 }
+
+// A stand-in for Google's sign-in script (account/GoogleButton.jsx loads it from
+// accounts.google.com when the server has a Google client ID): its button hands
+// back a made-up ID token at once. The real script is never fetched.
+export const GOOGLE_ID = 'stand-in.apps.googleusercontent.com'
+export const GOOGLE_TOKEN = 'stand-in-google-id-token-0123456789'
+export async function standInGoogle(page) {
+  await page.route(api('auth/config'), r => json(r, 200, { password_reset: true, google_client_id: GOOGLE_ID }))
+  await page.route('https://accounts.google.com/gsi/client', r => r.fulfill({
+    contentType: 'text/javascript',
+    body: `window.google = { accounts: { id: {
+      initialize: function (o) { window.__gsi = o },
+      renderButton: function (el, o) {
+        var b = document.createElement('button')
+        b.type = 'button'; b.className = 'stand-in-google'; b.dataset.text = o.text; b.dataset.locale = o.locale
+        b.textContent = 'Google'
+        b.onclick = function () { o.click_listener && o.click_listener(); window.__gsi.callback({ credential: ${JSON.stringify(GOOGLE_TOKEN)} }) }
+        el.appendChild(b)
+      },
+    } } }`,
+  }))
+}
+
