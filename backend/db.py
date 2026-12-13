@@ -160,6 +160,10 @@ _USER_COLUMNS = [
 # Columns added to readings after the first release
 _READING_COLUMNS = [
     ("meaning_ta", "TEXT"),                            # what it says, in everyday Tamil
+    ("title", "TEXT"),                                 # the reader's own name for it
+    ("place", "TEXT"),                                 # where the inscription is (temple, village, district)
+    ("notes", "TEXT"),                                 # the reader's notes
+    ("photo", "BLOB"),                                 # a small copy of the photo, only when the reader asks (jobs.py)
 ]
 
 

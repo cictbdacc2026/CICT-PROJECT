@@ -1,7 +1,9 @@
 // What the published site needs besides the app itself, made at build time:
 //
 //   robots.txt and sitemap.xml   (sitemap only when SITE_URL is known)
-//   link previews                (Open Graph / Twitter tags: title, text, picture)
+//   link previews                (Open Graph / Twitter tags: title, text, picture; without
+//                                 SITE_URL the picture's address is the one the page is
+//                                 served from, written in by Caddy as it serves the page)
 //   a Content-Security-Policy    (a <meta> tag: scripts only from this site, plus the
 //                                 page's own small inline script by its hash, and
 //                                 requests only to this site and the backend; and
@@ -25,11 +27,13 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
 
 export default function sitePlugin() {
   let env = {}
+  let base = '/'
   return {
     name: 'cict-site',
     apply: 'build',
     configResolved(config) {
       env = { ...loadEnv(config.mode, config.envDir || process.cwd(), ''), ...process.env }
+      base = config.base && config.base.startsWith('/') ? config.base : '/'
     },
     transformIndexHtml: {
       order: 'post',
@@ -79,17 +83,23 @@ export default function sitePlugin() {
           `<meta name="twitter:title" content="${esc(TITLE)}" />`,
           `<meta name="twitter:description" content="${esc(TEXT)}" />`,
         ]
-        if (site) {
-          tags.push(
-            `<link rel="canonical" href="${esc(site)}/" />`,
-            `<meta property="og:url" content="${esc(site)}/" />`,
-            `<meta property="og:image" content="${esc(site)}/images/og-image.jpg" />`,
-            '<meta property="og:image:width" content="1200" />',
-            '<meta property="og:image:height" content="630" />',
-            '<meta property="og:image:alt" content="Tamil Inscription Reading System, in English and Tamil, over a blue sky, with the name of the Central Institute of Classical Tamil" />',
-            `<meta name="twitter:image" content="${esc(site)}/images/og-image.jpg" />`,
-          )
-        }
+        // a link preview's picture needs a full address: SITE_URL's, or else the address
+        // the page is served from, which Caddy writes in as it serves it (deploy/Caddyfile:
+        // its templates use [[ ]]); served some other way, the preview has no picture
+        const home = site ? `${site}/` : `https://[[.Host]]${base}`
+        const picture = `${home}images/og-image.jpg`
+        const alt = 'Tamil Inscription Reading System, in English and Tamil, over a blue sky, with the name of the Central Institute of Classical Tamil'
+        if (site) tags.push(`<link rel="canonical" href="${esc(home)}" />`)
+        tags.push(
+          `<meta property="og:url" content="${esc(home)}" />`,
+          `<meta property="og:image" content="${esc(picture)}" />`,
+          '<meta property="og:image:type" content="image/jpeg" />',
+          '<meta property="og:image:width" content="1200" />',
+          '<meta property="og:image:height" content="630" />',
+          `<meta property="og:image:alt" content="${esc(alt)}" />`,
+          `<meta name="twitter:image" content="${esc(picture)}" />`,
+          `<meta name="twitter:image:alt" content="${esc(alt)}" />`,
+        )
         // right after the character set (which must stay in the first 1024 bytes),
         // before every script and style, so the policy covers them all
         const block = tags.join('\n    ')
@@ -110,7 +120,7 @@ export default function sitePlugin() {
           source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`,
         })
       } else {
-        this.warn('SITE_URL is not set: no sitemap.xml, and link previews have no picture. Set it for the published build.')
+        this.warn('SITE_URL is not set: no sitemap.xml, and link previews take their address from Caddy as it serves the page. Set it for the published build.')
       }
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: robots.join('\n') })
     },

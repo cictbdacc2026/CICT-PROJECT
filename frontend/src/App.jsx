@@ -129,7 +129,13 @@ export default function App() {
     return () => document.documentElement.classList.remove('is-admin')
   }, [role])
 
-  useEffect(() => { window.scrollTo(0, 0) }, [activePage])
+  // a new page starts at its top (not the first: a returning reader's temple
+  // page opens at its end, at the workspace: TempleJourney.jsx)
+  const firstPage = useRef(true)
+  useEffect(() => {
+    if (firstPage.current) { firstPage.current = false; return }
+    window.scrollTo(0, 0)
+  }, [activePage])
 
   useEffect(() => {
     fetch(`${BACKEND_URL}/health`)

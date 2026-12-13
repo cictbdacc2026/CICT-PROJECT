@@ -723,3 +723,78 @@
 .wsp-report-ok { display: inline-block; padding: 0.5rem 0.85rem; border-radius: 10px; background: rgba(44, 94, 58, 0.1); color: var(--w-ok); font-size: 0.875rem; font-weight: 600; }
 .wsp-report-ok:focus { outline: none; }
 
+
+/* ── Keep, send, print (reading/ReadingActions.jsx) ── */
+.wsp-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+.wsp-tools .wsp-btn { text-decoration: none; }
+.wsp-tools .wsp-btn.is-done { color: var(--w-ok); border-color: rgba(44, 94, 58, 0.45); }
+.wsp-entry-body > .wsp-tools { margin-top: 0; }
+
+/* "Saved to your readings", and the reading's own details (reading/ReadingDetails.jsx) */
+.wsp-saved { display: grid; gap: 0.35rem; padding: 0.8rem 1.5rem 0.9rem; border-top: 1px solid var(--w-line); background: rgba(44, 94, 58, 0.05); }
+.wsp-saved-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: 0.8125rem; font-weight: 600; color: var(--w-ok); }
+.wsp-saved-note svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wsp-saved-note span { font-weight: 500; color: var(--w-ink-2); }
+.wsp-details { display: grid; justify-items: start; gap: 0.3rem; }
+.wsp-details-line { display: grid; gap: 0.2rem; }
+.wsp-details-title { font-family: var(--font-display); font-size: 1.15rem; font-weight: 600; line-height: 1.25; color: var(--w-ink); }
+.wsp-details-place { display: flex; align-items: center; gap: 0.35rem; font-size: 0.875rem; color: var(--w-ink-2); }
+.wsp-details-place svg { flex: none; width: 0.95rem; height: 0.95rem; fill: none; stroke: var(--w-accent); stroke-width: 1.5; stroke-linejoin: round; }
+.wsp-details-notes { font-size: 0.875rem; line-height: 1.55; color: var(--w-ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.wsp-details-form { display: grid; gap: 0.75rem; padding: 0.9rem 1rem 1rem; border-radius: 12px; border: 1px solid var(--w-line); background: var(--w-raised-hi); }
+.wsp-field { display: grid; gap: 0.3rem; }
+.wsp-field label { font-size: 0.8125rem; font-weight: 600; color: var(--w-ink); }
+.wsp-field input, .wsp-field textarea {
+  width: 100%; min-height: 2.5rem; padding: 0.5rem 0.75rem; border-radius: 10px; border: 1px solid var(--w-line-2); background: #fbf4e7;
+  color: var(--w-ink); font: inherit; font-size: 0.9375rem; line-height: 1.5;
+}
+.wsp-field textarea { min-height: 4.5rem; resize: vertical; }
+.wsp-field input:focus, .wsp-field textarea:focus { outline: none; border-color: var(--w-accent); box-shadow: 0 0 0 3px rgba(150, 100, 35, 0.2); }
+.wsp-field-hint { font-size: 0.75rem; line-height: 1.45; color: var(--w-ink-3); }
+.wsp-details-error { padding: 0.5rem 0.75rem; border-radius: 8px; background: #f6dfd3; color: #6e1f13; font-size: 0.875rem; }
+.wsp-details-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem; }
+.wsp-entry-body > .wsp-details:not(:has(.wsp-details-line)) { margin-bottom: -0.35rem; }
+
+/* the choice to keep a small copy of the photo, by Start */
+.wsp-keep { display: flex; align-items: flex-start; gap: 0.65rem; margin-top: 1.1rem; padding: 0.75rem 0.85rem; border-radius: 10px; border: 1px solid var(--w-line); background: var(--w-raised-hi); cursor: pointer; }
+.wsp-keep input { flex: none; width: 1.1rem; height: 1.1rem; margin: 0.15rem 0 0; accent-color: var(--w-accent); cursor: pointer; }
+.wsp-keep strong { display: block; font-size: 0.875rem; font-weight: 600; line-height: 1.4; color: var(--w-ink); }
+.wsp-keep span span { display: block; margin-top: 0.15rem; font-size: 0.75rem; line-height: 1.45; color: var(--w-ink-3); }
+.wsp-keep:has(input:focus-visible) { outline: 2px solid var(--w-accent); outline-offset: 2px; }
+
+/* the photo, when it is not on this page (a reading picked up after a reload) */
+.wsp-photo-away { display: grid; justify-items: center; gap: 0.6rem; padding: 2.25rem 1.25rem; border-radius: 8px; background: var(--w-sunk); text-align: center; }
+.wsp-photo-away svg { width: 2.75rem; height: 2.75rem; fill: none; stroke: var(--w-ink-3); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.wsp-photo-away p { max-width: 22rem; font-size: 0.875rem; line-height: 1.5; color: var(--w-ink-2); }
+.wsp-photo-kept { display: block; min-height: 10rem; border-radius: 8px; background: var(--w-sunk); line-height: 0; overflow: hidden; }
+.wsp-photo-kept img { display: block; width: 100%; height: auto; }
+
+/* the search of readings, and a saved reading's photo */
+.wsp-search { position: relative; display: flex; align-items: center; margin-top: 0.85rem; }
+.wsp-search svg { position: absolute; left: 0.8rem; width: 1.05rem; height: 1.05rem; fill: none; stroke: var(--w-ink-3); stroke-width: 1.6; stroke-linecap: round; pointer-events: none; }
+.wsp-search input {
+  width: 100%; min-height: 2.6rem; padding: 0.45rem 6.5rem 0.45rem 2.4rem; border-radius: 999px; border: 1px solid var(--w-line-2);
+  background: var(--w-raised); color: var(--w-ink); font: inherit; font-size: 0.9375rem; box-shadow: var(--w-shadow);
+}
+.wsp-search input:placeholder-shown { padding-right: 1rem; text-overflow: ellipsis; }
+.wsp-search input:focus { outline: none; border-color: var(--w-accent); box-shadow: 0 0 0 3px rgba(150, 100, 35, 0.2); }
+.wsp-search-count { position: absolute; right: 1rem; font-size: 0.75rem; color: var(--w-ink-3); pointer-events: none; }
+.wsp-history-none { margin-top: 1rem; font-size: 0.875rem; color: var(--w-ground-ink-2); }
+.wsp-history-more { flex-wrap: wrap; gap: 0.6rem; }
+.wsp-entry-thumb { display: block; width: 4.75rem; height: 3.25rem; align-self: center; border-radius: 7px; background: var(--w-sunk); overflow: hidden; }
+.wsp-entry-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.wsp-entry-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; font-weight: 600; color: var(--w-ink); }
+.wsp-entry-place { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; color: var(--w-ink-2); }
+.wsp-entry-time--side { font-size: 0.75rem; }
+.wsp-entry-photo { display: grid; gap: 0.45rem; justify-items: start; }
+.wsp-entry-photo-img { display: block; max-width: 100%; min-height: 6rem; border-radius: 8px; background: var(--w-sunk); line-height: 0; overflow: hidden; }
+.wsp-entry-photo-img img { display: block; max-width: 100%; max-height: 22rem; width: auto; height: auto; }
+.wsp-photo-forget { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.8125rem; color: var(--w-ink-2); }
+.wsp-photo-forget [role="alert"] { color: var(--w-danger); }
+.wsp-link--danger { color: var(--w-danger); text-decoration-color: rgba(159, 42, 31, 0.35); }
+
+@media (max-width: 640px) {
+  .wsp-saved { padding: 0.75rem 1rem 0.85rem; }
+  .wsp-tools .wsp-btn { flex: 1 1 auto; }
+  .wsp-entry-thumb { width: 3.5rem; height: 2.75rem; }
+}

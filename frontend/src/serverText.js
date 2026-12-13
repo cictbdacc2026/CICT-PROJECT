@@ -64,6 +64,8 @@ const EXACT = {
   // readings and reports
   'That reading is no longer in your account.': 'அந்த வாசிப்பு இப்போது உங்கள் கணக்கில் இல்லை.',
   'That report no longer exists.': 'அந்தப் புகார் இப்போது இல்லை.',
+  'This reading is no longer under way.': 'இந்த வாசிப்பு இப்போது நடைபெறவில்லை.',
+  'No photo is kept with this reading.': 'இந்த வாசிப்புடன் படம் எதுவும் வைக்கப்படவில்லை.',
   // administrators
   'This action needs an administrator account.': 'இந்தச் செயலுக்கு நிர்வாகி கணக்கு தேவை.',
   'At least one active administrator must remain.': 'குறைந்தது ஒரு செயலில் உள்ள நிர்வாகி இருக்க வேண்டும்.',
@@ -88,6 +90,7 @@ const PATTERNS = [
   [/^You have read (\d+) inscriptions today, the most for one day\. You can read more tomorrow\.$/, n => `இன்று ${n} கல்வெட்டுகளைப் படித்துவிட்டீர்கள்; ஒரு நாளுக்கான அதிகபட்சம் இது. நாளை மீண்டும் படிக்கலாம்.`],
   [/^You have had (\d+) translations today, the most for one day\. The letters are still read; translations start again tomorrow\.$/, n => `இன்று ${n} மொழிபெயர்ப்புகளைப் பெற்றுவிட்டீர்கள்; ஒரு நாளுக்கான அதிகபட்சம் இது. எழுத்துகள் தொடர்ந்து படிக்கப்படும்; மொழிபெயர்ப்பு நாளை மீண்டும் தொடங்கும்.`],
   [/^You have sent (\d+) reports today\. Thank you! You can send more tomorrow\.$/, n => `இன்று ${n} புகார்களை அனுப்பியுள்ளீர்கள். நன்றி! நாளை மேலும் அனுப்பலாம்.`],
+  [/^You have (\d+) readings under way\. When one has finished, start the next\.$/, n => `உங்கள் ${n} வாசிப்புகள் நடைபெறுகின்றன. ஒன்று முடிந்ததும் அடுத்ததைத் தொடங்குங்கள்.`],
 ]
 
 // The Tamil for a server message, or null when it is not one of the known ones.

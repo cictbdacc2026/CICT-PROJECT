@@ -50,7 +50,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
 import jwt
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
@@ -448,6 +448,18 @@ class ReadingIn(BaseModel):
     english: Optional[str] = Field(default=None, max_length=20000)
 
 
+class ReadingChange(BaseModel):
+    """What a reader may change in a saved reading: only the fields sent are changed."""
+    title: Optional[str] = Field(default=None, max_length=120)
+    place: Optional[str] = Field(default=None, max_length=160)
+    notes: Optional[str] = Field(default=None, max_length=4000)
+    # a translation made again (the first one failed)
+    reading: Optional[str] = Field(default=None, max_length=20000)
+    modern_tamil: Optional[str] = Field(default=None, max_length=20000)
+    meaning_ta: Optional[str] = Field(default=None, max_length=20000)
+    english: Optional[str] = Field(default=None, max_length=20000)
+
+
 # A serious change is confirmed with the account's password, or, for an account
 # joined to Google, with a fresh Google ID token (google_credential).
 GoogleToken = Optional[str]
@@ -704,31 +716,110 @@ def save_reading(body: ReadingIn, user: Dict = Depends(current_user)):
     return {"id": cur.lastrowid}
 
 
+_READING_FIELDS = ("id, created_at, filename, reading, modern_tamil, meaning_ta, english, title, place, notes, "
+                   "photo IS NOT NULL AS has_photo")
+_SEARCHED = ("title", "place", "notes", "filename", "reading", "modern_tamil", "meaning_ta", "english")
+
+
+def _reading_out(row) -> Dict:
+    out = dict(row)
+    out["has_photo"] = bool(out.get("has_photo"))
+    return out
+
+
 @router.get("/readings")
-def list_readings(user: Dict = Depends(current_user)):
+def list_readings(q: Optional[str] = None, before: Optional[int] = None, limit: int = 50,
+                  user: Dict = Depends(current_user)):
+    """The reader's readings, newest first, 50 at a time (before: older than that reading).
+    q finds the readings with those words in their title, place, notes, file name or text."""
+    limit = max(1, min(limit, 100))
+    where, args = ["user_id = ?"], [user["id"]]
+    if before:
+        where.append("id < ?")
+        args.append(before)
+    words = (q or "").strip()[:200].split()[:8]
+    for word in words:
+        like = "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        where.append("(" + " OR ".join(f"{c} LIKE ? ESCAPE '\\'" for c in _SEARCHED) + ")")
+        args.extend([like] * len(_SEARCHED))
     with _db() as conn:
         rows = conn.execute(
-            "SELECT id, created_at, filename, reading, modern_tamil, meaning_ta, english FROM readings "
-            "WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 50",
-            (user["id"],),
-        ).fetchall()
-    return {"readings": [dict(r) for r in rows]}
+            f"SELECT {_READING_FIELDS} FROM readings WHERE {' AND '.join(where)} "
+            "ORDER BY id DESC LIMIT ?", (*args, limit + 1)).fetchall()
+    return {"readings": [_reading_out(r) for r in rows[:limit]], "more": len(rows) > limit}
 
 
 @router.get("/readings/export")
 def export_my_data(user: Dict = Depends(current_user)):
-    """Everything kept for this account, to download."""
+    """Everything kept for this account, to download (with any photos kept, as base64 JPEG)."""
     with _db() as conn:
         account = conn.execute("SELECT name, email, role, created_at, last_login_at FROM users WHERE id = ?",
                                (user["id"],)).fetchone()
         readings = conn.execute(
-            "SELECT id, created_at, filename, reading, modern_tamil, meaning_ta, english FROM readings "
-            "WHERE user_id = ? ORDER BY created_at DESC, id DESC", (user["id"],)).fetchall()
+            "SELECT id, created_at, filename, reading, modern_tamil, meaning_ta, english, title, place, notes, photo "
+            "FROM readings WHERE user_id = ? ORDER BY created_at DESC, id DESC", (user["id"],)).fetchall()
         reports = conn.execute(
             "SELECT id, created_at, kind, message, filename, reading, modern_tamil, english, status "
             "FROM reports WHERE user_id = ? ORDER BY created_at DESC", (user["id"],)).fetchall()
+    def kept(r) -> Dict:
+        out = dict(r)
+        photo = out.pop("photo", None)
+        out["photo_jpeg_base64"] = base64.b64encode(photo).decode("ascii") if photo else None
+        return out
     return {"exported_at": _now(), "account": dict(account),
-            "readings": [dict(r) for r in readings], "reports": [dict(r) for r in reports]}
+            "readings": [kept(r) for r in readings], "reports": [dict(r) for r in reports]}
+
+
+@router.get("/readings/{reading_id}")
+def get_reading(reading_id: int, user: Dict = Depends(current_user)):
+    with _db() as conn:
+        row = conn.execute(f"SELECT {_READING_FIELDS} FROM readings WHERE id = ? AND user_id = ?",
+                           (reading_id, user["id"])).fetchone()
+    if not row:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That reading is no longer in your account.")
+    return _reading_out(row)
+
+
+@router.patch("/readings/{reading_id}")
+def change_reading(reading_id: int, body: ReadingChange, user: Dict = Depends(current_user)):
+    """Name a reading, say where it is, add notes; or put in a translation made again."""
+    sent = {k: getattr(body, k) for k in body.model_fields_set}
+    # an empty title, place or notes clears it
+    sent = {k: (v.strip() or None) if isinstance(v, str) else None for k, v in sent.items()}
+    with _db_lock, _db() as conn:
+        if sent:
+            cols = ", ".join(f"{k} = ?" for k in sent)
+            cur = conn.execute(f"UPDATE readings SET {cols} WHERE id = ? AND user_id = ?",
+                               (*sent.values(), reading_id, user["id"]))
+            if cur.rowcount == 0:
+                raise HTTPException(status.HTTP_404_NOT_FOUND, "That reading is no longer in your account.")
+        row = conn.execute(f"SELECT {_READING_FIELDS} FROM readings WHERE id = ? AND user_id = ?",
+                           (reading_id, user["id"])).fetchone()
+    if not row:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That reading is no longer in your account.")
+    return _reading_out(row)
+
+
+@router.get("/readings/{reading_id}/photo")
+def reading_photo(reading_id: int, user: Dict = Depends(current_user)):
+    """The small copy of the photo kept with a reading (only the reader's own)."""
+    with _db() as conn:
+        row = conn.execute("SELECT photo FROM readings WHERE id = ? AND user_id = ?",
+                           (reading_id, user["id"])).fetchone()
+    if not row or row["photo"] is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No photo is kept with this reading.")
+    return Response(content=bytes(row["photo"]), media_type="image/jpeg",
+                    headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+
+
+@router.delete("/readings/{reading_id}/photo")
+def forget_reading_photo(reading_id: int, user: Dict = Depends(current_user)):
+    """Delete the photo kept with a reading; the reading stays."""
+    with _db_lock, _db() as conn:
+        cur = conn.execute("UPDATE readings SET photo = NULL WHERE id = ? AND user_id = ?", (reading_id, user["id"]))
+    if cur.rowcount == 0:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That reading is no longer in your account.")
+    return {"has_photo": False}
 
 
 @router.delete("/readings/{reading_id}")

@@ -1,4 +1,4 @@
-import { test, expect, api, json, READER, expectNoSidewaysScroll, samplePhoto, GOOGLE_TOKEN, standInGoogle } from './site.js'
+import { test, expect, api, json, READER, expectNoSidewaysScroll, samplePhoto, GOOGLE_TOKEN, standInGoogle, standInReading, standInDevice, JOB_DONE } from './site.js'
 
 // The phone site, kept as a backup to the temple site on phones (also run at
 // 320 px wide): sign-in with a forgotten password and the authenticator code,
@@ -43,22 +43,6 @@ for (const lang of ['en', 'ta']) {
       await expect(page.locator('.m-tabbar')).toBeVisible()
     })
   })
-}
-
-// a photo with three lines, read and translated by stand-in services
-async function standInReading(page) {
-  // three level lines, in the shape /detect-lines gives
-  const line = (id, y) => ({ id, a: 0, b: y, x0: 80, x1: 1080, up: 55, down: 55, boxes: 8, pts: [[80, y - 55], [1080, y - 55], [1080, y + 55], [80, y + 55]] })
-  await page.route(api('detect-lines'), r => json(r, 200, { width: 1200, height: 800, lines: [line(1, 175), line(2, 355), line(3, 535)] }))
-  await page.route(api('translate'), r => {
-    const letters = ['வ', 'ட', 'க', 'ரை', 'ய', 'ர', 'சு']
-    return json(r, 200, { words: letters.map((c, i) => ({ id: i + 1, x: 100 + i * 60, y: 140, w: 50, h: 60, modern_tamil: c, confidence: 0.9, line: 1 })), alternative_sentences: [], full_sentence: letters.join(' ') })
-  })
-  await page.route(api('refine-ai'), r => json(r, 200, {
-    ai_refined_sentence: 'வடகரை யரசு', modern_tamil_sentence: 'வடகரையில் அரசு', english_translation: 'The king, on the northern bank.',
-    tamil_meaning: 'வடக்குக் கரையில் அரசனின் ஆட்சி இருந்தது.', plain_english: 'The king ruled on the northern bank.',
-    ai_meaning: 'ஓர் இடத்தையும் அரசனையும் குறிக்கும் சிறு வரி.', english_meaning: 'A short line naming a place and the king.', line_breakdown: [],
-  }))
 }
 
 test.describe('signed in', () => {
@@ -240,3 +224,122 @@ test('continue with Google, at the top of the sign-in screen', async ({ page }) 
   await expect(page.locator('.m-tabbar')).toBeVisible()
 })
 
+
+test.describe('a reading carries on, and is kept', () => {
+  test.use({ user: READER })
+
+  const readLineTwo = async page => {
+    await page.goto('/')
+    await page.locator('input[type=file]:not([capture])').setInputFiles(await samplePhoto(page))
+    await page.locator('.m-sheet .m-option').first().click()
+    await page.locator('.m-chip').nth(1).click()
+  }
+
+  test('real steps; saved, named and placed; copied, shared and printed', async ({ page }) => {
+    await standInDevice(page)
+    const sent = await standInReading(page)
+    await readLineTwo(page)
+    // a small copy of the photo is kept only when asked
+    const keep = page.locator('.m-keep input')
+    await expect(keep).not.toBeChecked()
+    await keep.check()
+    await page.locator('.m-actionbar button', { hasText: 'Start' }).click()
+    await expect(page.locator('.m-progress')).toContainText('Waiting for its turn: 1 ahead')
+    await expect(page.locator('.m-result')).toBeVisible()
+    expect(sent.form).toContain('name="keep_photo"\r\n\r\ntrue')
+    expect(sent.form).toContain('name="labels_json"\r\n\r\n[2]')
+    expect(sent.polls).toBeGreaterThanOrEqual(2)
+    await expect(page.locator('.m-saved-note')).toContainText('Saved to your readings')
+
+    // a title, the place and notes
+    await page.locator('.m-details .m-link').click()
+    const form = page.locator('.m-details-form')
+    await expect(form.locator('input').first()).toBeFocused()
+    await form.locator('input').nth(0).fill('Gift of land')
+    await form.locator('input').nth(1).fill('Uthirakosamangai, Ramanathapuram')
+    await form.locator('textarea').fill('West wall')
+    await expectNoSidewaysScroll(page)
+    await form.locator('button[type=submit]').click()
+    await expect(page.locator('.m-details-place')).toHaveText('Uthirakosamangai, Ramanathapuram')
+    expect(sent.changes[0]).toEqual({ title: 'Gift of land', place: 'Uthirakosamangai, Ramanathapuram', notes: 'West wall' })
+
+    // all of it, in both languages, with the reminder
+    const tools = page.locator('.m-result .m-tools')
+    await tools.locator('button', { hasText: 'Copy all' }).click()
+    await expect(tools.locator('button', { hasText: 'Copied' })).toBeVisible()
+    const copied = await page.evaluate(() => window.__copied)
+    for (const part of ['Gift of land', 'Uthirakosamangai', 'வடகரை யரசு', 'வடக்குக் கரையில் அரசனின் ஆட்சி இருந்தது.', 'The king ruled on the northern bank.', 'West wall', 'machine reading']) {
+      expect(copied).toContain(part)
+    }
+    await tools.locator('button', { hasText: 'Share' }).click()
+    expect(await page.evaluate(() => window.__shared.text)).toContain('The king ruled on the northern bank.')
+
+    // the reading sheet: the Institute, the reading, the photo, the reminder
+    await tools.locator('button', { hasText: 'Print' }).click()
+    await expect.poll(() => page.evaluate(() => window.__printed || '')).toContain('Central Institute of Classical Tamil')
+    const printed = await page.evaluate(() => window.__printed)
+    for (const part of ['Gift of land', 'Uthirakosamangai, Ramanathapuram', 'வடகரை யரசு', 'வடக்குக் கரையில் அரசனின் ஆட்சி இருந்தது.', 'The king ruled on the northern bank.', 'West wall', 'A machine reading, a draft.']) {
+      expect(printed).toContain(part)
+    }
+    expect(await page.evaluate(() => window.__printedPhoto)).toBe(true)
+    await expectNoSidewaysScroll(page)
+  })
+
+  test('stopping a reading stops it on the server', async ({ page }) => {
+    const sent = await standInReading(page, { done: { id: 'job-1', stage: 'reading', filename: 'stone.jpg', choice: 'lines', labels: [2] } })
+    await readLineTwo(page)
+    await page.locator('.m-actionbar button', { hasText: 'Start' }).click()
+    await expect(page.locator('.m-progress')).toBeVisible()
+    await page.locator('.m-actionbar button', { hasText: 'Stop reading' }).click()
+    await expect(page.locator('.m-actionbar button', { hasText: 'Start' })).toBeVisible()
+    await expect.poll(() => sent.stopped).toBe(true)
+    expect(await page.evaluate(() => localStorage.getItem('tirs-reading-job'))).toBeNull()
+  })
+
+  test('a reading under way when the page was closed comes back', async ({ page }) => {
+    await standInReading(page)
+    await page.addInitScript(u => {
+      if (!sessionStorage.getItem('e2e-once')) {
+        sessionStorage.setItem('e2e-once', '1')
+        localStorage.setItem('tirs-reading-job', JSON.stringify({ id: 'job-1', user: u, name: 'stone.jpg', choice: 'lines', labels: [2], at: Date.now() }))
+      }
+    }, READER.id)
+    await page.goto('/')
+    await expect(page.locator('.m-result')).toBeVisible()
+    await expect(page.locator('.m-result-scope')).toContainText('line 2')
+    await expect(page.locator('.m-photo-away')).toContainText('not shown here')
+    await expect(page.locator('.m-bi-en').first()).toHaveText('The king ruled on the northern bank.')
+    expect(await page.evaluate(() => localStorage.getItem('tirs-reading-job'))).toBeNull()
+  })
+
+  test('readings: a search, their photos and places, and older ones', async ({ page }) => {
+    const asked = []
+    const row = (id, extra = {}) => ({ id, created_at: '2026-12-13T09:00:00+00:00', filename: `s${id}.jpg`, reading: `வடகரை ${id}`, modern_tamil: null, meaning_ta: null, english: `Reading ${id}`, title: null, place: null, notes: null, has_photo: false, ...extra })
+    const gift = row(3, { title: 'Gift of land', place: 'Uthirakosamangai' })
+    await page.route(api('auth/readings'), r => {
+      const u = new URL(r.request().url())
+      asked.push(u.search)
+      if (u.searchParams.get('q')) return json(r, 200, { readings: [gift], more: false })
+      if (u.searchParams.get('before')) return json(r, 200, { readings: [row(1)], more: false })
+      return json(r, 200, { readings: [row(6, { has_photo: true, title: 'With a photo' }), row(5), row(4), gift, row(2)], more: true })
+    })
+    const photo = await samplePhoto(page)
+    let photos = 0
+    await page.route(api('auth/readings/6/photo'), r => { photos++; return r.fulfill({ status: 200, contentType: 'image/jpeg', body: photo.buffer }) })
+    await page.goto('/')
+    await page.locator('.m-tab', { hasText: 'Readings' }).click()
+    await expect(page.locator('.m-entry')).toHaveCount(5)
+    await expect(page.locator('.m-entry-thumb img')).toHaveCount(1)
+    expect(photos).toBe(1)
+    await expect(page.locator('.m-entry-place')).toHaveText('Uthirakosamangai')
+    await expect(page.locator('.m-entry-title').first()).toHaveText('With a photo')
+    await page.locator('.m-older').click()
+    await expect(page.locator('.m-entry')).toHaveCount(6)
+    expect(asked.some(q => q.includes('before=2'))).toBe(true)
+    await page.locator('.m-search input').fill('gift')
+    await expect(page.locator('.m-entry')).toHaveCount(1)
+    expect(asked.some(q => q.includes('q=gift'))).toBe(true)
+    await expect(page.locator('.m-search-count')).toHaveText('1 found')
+    await expectNoSidewaysScroll(page)
+  })
+})

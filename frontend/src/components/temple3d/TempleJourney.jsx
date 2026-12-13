@@ -3,7 +3,7 @@ import { reportError } from '../../shell/reportError'
 import Lenis from 'lenis'
 import { useLang } from '../../i18n'
 import { SITE } from '../../site'
-import { CHAPTERS, RAIL_END, WORKSPACE_OPEN, WS_FAR, PLAQUE_SHOW, DOORS_OPEN, BACK_IN_HALL } from './rail'
+import { CHAPTERS, RAIL_END, WORKSPACE_OPEN, WS_FAR, PLAQUE_SHOW, DOORS_OPEN, BACK_IN_HALL, panMode, guideRail, guideFraction, plaqueRest } from './rail'
 import SkyGate from './SkyGate'
 import Plaque from './Plaque'
 import Workspace from '../../reading/Workspace'
@@ -110,6 +110,18 @@ function SplitTitle({ text, id }) {
   )
 }
 
+const GUIDE = CHAPTERS.indexOf('guide')
+
+// A reader who has once walked through to the workspace (signed in, not an
+// administrator) opens there from then on, straight away: the 3D scene is not
+// even loaded (index.html skips its files too) until they choose to walk
+// through the temple again. ?walk in the address shows the walk all the same.
+const WALKED = 'tirs-walked'
+const hasWalked = () => { try { return localStorage.getItem(WALKED) === '1' } catch { return false } }
+const markWalked = () => { try { localStorage.setItem(WALKED, '1') } catch { /* private mode */ } }
+const askedForWalk = () => typeof location !== 'undefined' && /[?&]walk(=|&|$)/.test(location.search)
+export const returningReader = session => !!session?.user && session.user.role !== 'admin' && hasWalked() && !askedForWalk()
+
 export default function TempleJourney({ session, onSignedIn }) {
   const { t, lang } = useLang()
   const reduced = usePrefersReducedMotion()
@@ -148,14 +160,36 @@ export default function TempleJourney({ session, onSignedIn }) {
   }, [anchors])
   const onSceneLost = useCallback(() => { sceneLost(); onSceneFail() }, [onSceneFail])
   useEffect(() => {
+    if (!flat) return
     // the scene laid the plaque on its slab: take that off, so CSS sets it out
-    const p = flat && anchors.plaque
-    if (!p) return
-    for (const k of ['width', 'height', 'transform', 'visibility']) p.style.removeProperty(k)
-    delete p.dataset.painted
+    const p = anchors.plaque
+    if (p) {
+      for (const k of ['width', 'height', 'transform', 'visibility', '--plq-pan']) p.style.removeProperty(k)
+      delete p.dataset.painted
+      delete p.dataset.pan
+    }
+    // (nor is the page in the daylight then)
+    if (anchors.door) delete anchors.door.dataset.light
   }, [flat, anchors])
+  // On a narrow screen the plaque is read along its length, a panel at a time
+  // (rail.js: panMode): its chapter is then taller (.tj-pan) and its scroll
+  // shared out unevenly (guideRail). Without the scene there is no slab to
+  // read along, and the chapter is as on a wide screen.
+  const panRef = useRef(false)
+  useLayoutEffect(() => {
+    const html = document.documentElement
+    const read = () => {
+      panRef.current = !flat && panMode(window.innerWidth, window.innerHeight)
+      html.classList.toggle('tj-pan', panRef.current)
+    }
+    read()
+    window.addEventListener('resize', read)
+    return () => { window.removeEventListener('resize', read); html.classList.remove('tj-pan') }
+  }, [flat])
   const lockedRef = useRef(!session)
   lockedRef.current = !session
+  // a returning reader: at the workspace, without the walk or the scene (above)
+  const [quick, setQuick] = useState(() => returningReader(session))
 
   // Smooth scrolling (skipped for reduced motion).
   useEffect(() => {
@@ -207,7 +241,11 @@ export default function TempleJourney({ session, onSignedIn }) {
     setGateLeaving(true)
     onSignedIn?.(s)
     if (s?.user?.role === 'admin') return
-    setTimeout(() => setGateShown(false), 950)
+    setTimeout(() => {
+      setGateShown(false)
+      // a reader who has walked through before goes on to the workspace
+      if (returningReader(s)) setQuick(true)
+    }, 950)
   }
 
   // ── The workspace, out of the stone ────────────────────────────────────
@@ -222,6 +260,41 @@ export default function TempleJourney({ session, onSignedIn }) {
     if (remaining < 40) then?.()
     // the walk out across the courtyard to the wall wants a few seconds
     else glideTo(end, Math.min(5.5, 1.7 + remaining / 1800), then)
+  }
+  // a returning reader opens at the workspace, the page already at its end
+  useLayoutEffect(() => {
+    if (!quick) return
+    rail.target = rail.smooth = RAIL_END
+    // held there for a moment (the fonts setting the chapters' height, the
+    // browser restoring a scroll position) until the reader moves it themselves
+    let theirs = false
+    const mine = () => { theirs = true }
+    const go = () => {
+      if (theirs) return
+      const y = workspaceY()
+      if (Math.abs(window.scrollY - y) < 2) return
+      if (lenis.current) lenis.current.scrollTo(y, { immediate: true, force: true })
+      else window.scrollTo(0, y)
+    }
+    go()
+    const frame = requestAnimationFrame(go)
+    const later = [0, 250, 800].map(ms => setTimeout(go, ms))
+    const events = ['wheel', 'touchstart', 'keydown', 'pointerdown']
+    events.forEach(e => window.addEventListener(e, mine, { passive: true, capture: true }))
+    return () => {
+      cancelAnimationFrame(frame)
+      later.forEach(clearTimeout)
+      events.forEach(e => window.removeEventListener(e, mine, { capture: true }))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quick])
+  // …and walking through the temple again starts at the gate, with the scene
+  const walkAgain = () => {
+    setQuick(false)
+    anchors.off = flat
+    rail.target = rail.smooth = 0
+    if (lenis.current) lenis.current.scrollTo(0, { immediate: true, force: true })
+    else window.scrollTo(0, 0)
   }
   // back out through the doors into the hall (they close behind)
   const backToHall = () => {
@@ -289,13 +362,14 @@ export default function TempleJourney({ session, onSignedIn }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wsOpen])
   // Leaving the workspace clears it: coming back finds it fresh, with no
-  // photo, no marks and no reading (one still running is dropped)
+  // photo, no marks and no reading. A reading still running is kept: it runs
+  // on the server and is there, finished or nearly, on coming back.
   const [wsKey, setWsKey] = useState(0)
   const readingRef = useRef(reading)
   readingRef.current = reading
   const wasShown = useRef(false)
   useEffect(() => {
-    if (wasShown.current && !wsShown) {
+    if (wasShown.current && !wsShown && !readingRef.current.busy) {
       readingRef.current.clear()
       setWsKey(k => k + 1)
       if (wsScroll.current) wsScroll.current.scrollTop = 0
@@ -314,8 +388,11 @@ export default function TempleJourney({ session, onSignedIn }) {
   goRef.current = where => {
     if (locked) return
     if (where === 'workspace') goToWorkspace()
+    else if (quick) walkAgain()
     else glideTo(0, Math.min(5, 1.4 + window.scrollY / 2600))
   }
+  // once at the workspace, the next visit opens there
+  useEffect(() => { if (wsOpen && session?.user && session.user.role !== 'admin') markWalked() }, [wsOpen, session])
   useEffect(() => {
     const on = e => goRef.current?.(e.detail)
     window.addEventListener('tj:go', on)
@@ -324,22 +401,42 @@ export default function TempleJourney({ session, onSignedIn }) {
 
   // Through the doors: once they have begun to open, stopping on the way down
   // completes the walk into the workspace, never half-way through the doorway.
-  // Scrolling back up is left alone.
+  // Scrolling back up is left alone. Reading along the plaque, stopping while
+  // the camera glides between two panels lets it come to rest on the nearer
+  // (not while a finger is still on the screen).
+  const reducedRef = useRef(reduced)
+  reducedRef.current = reduced
   useEffect(() => {
-    let timer = 0, lastY = window.scrollY, dir = 0
+    let timer = 0, lastY = window.scrollY, dir = 0, touching = false
+    const settle = () => {
+      if (lockedRef.current || gliding.current) return
+      const r = rail.target
+      if (dir > 0 && r > DOORS_OPEN[0] + 0.06 && r < WORKSPACE_OPEN[1] - 0.01) { goRef.current?.('workspace'); return }
+      const rest = panRef.current && !reducedRef.current && !touching ? plaqueRest(r) : null
+      const guide = sections.current[GUIDE]
+      if (rest !== null && guide) glideTo(guide.offsetTop + guideFraction(rest) * guide.offsetHeight, 0.55)
+    }
     const on = () => {
       const y = window.scrollY
       if (y !== lastY) dir = y > lastY ? 1 : -1
       lastY = y
       clearTimeout(timer)
-      timer = setTimeout(() => {
-        if (lockedRef.current || gliding.current) return
-        const r = rail.target
-        if (dir > 0 && r > DOORS_OPEN[0] + 0.06 && r < WORKSPACE_OPEN[1] - 0.01) goRef.current?.('workspace')
-      }, 240)
+      timer = setTimeout(settle, 240)
     }
+    const down = () => { touching = true; clearTimeout(timer) }
+    const up = () => { touching = false; clearTimeout(timer); timer = setTimeout(settle, 240) }
     window.addEventListener('scroll', on, { passive: true })
-    return () => { clearTimeout(timer); window.removeEventListener('scroll', on) }
+    window.addEventListener('touchstart', down, { passive: true })
+    window.addEventListener('touchend', up, { passive: true })
+    window.addEventListener('touchcancel', up, { passive: true })
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('scroll', on)
+      window.removeEventListener('touchstart', down)
+      window.removeEventListener('touchend', up)
+      window.removeEventListener('touchcancel', up)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rail])
 
   // Scroll → rail.
@@ -354,7 +451,8 @@ export default function TempleJourney({ session, onSignedIn }) {
         const rect = el.getBoundingClientRect()
         if (rect.top <= 0) {
           const h = i === CHAPTERS.length - 1 ? Math.max(1, rect.height - vh) : rect.height
-          r = i + Math.min(1, -rect.top / h)
+          const f = Math.min(1, -rect.top / h)
+          r = i === GUIDE && panRef.current ? guideRail(f) : i + f
         }
       })
       r = Math.min(RAIL_END, r)
@@ -422,7 +520,7 @@ export default function TempleJourney({ session, onSignedIn }) {
   return (
     <div className={`tj${flat ? ' is-flat' : ''}`} ref={root}>
       <div className={`tj-stage${ready ? ' is-ready' : ''}`}>
-        {!flat && (
+        {!flat && !quick && (
           <SceneBoundary onFail={onSceneFail}>
             <Suspense fallback={null}>
               <Stage3D rail={rail} reduced={reduced} pointer={pointer} anchors={anchors} lang={lang} paused={wsOpen && atEnd} onReady={onReady} onLost={onSceneLost} />
@@ -544,17 +642,22 @@ export default function TempleJourney({ session, onSignedIn }) {
           perspective as the visitor walks up to it, until it is the page. */}
       <div
         ref={el => { anchors.door = el }}
-        className={`tj-workspace${wsOpen ? ' is-open' : ''}`}
+        className={`tj-workspace${wsOpen ? ' is-open' : ''}${quick ? ' is-quick' : ''}`}
         inert={wsOpen ? undefined : ''}
-        style={flat ? { visibility: wsShown ? 'visible' : 'hidden', transform: 'none' } : undefined}
+        style={flat || quick ? { visibility: wsShown ? 'visible' : 'hidden', transform: 'none' } : undefined}
       >
         <div className="tj-ws-bg wsp-page-bg" aria-hidden="true" />
         <div ref={wsScroll} className="tj-ws-scroll" data-lenis-prevent>
-          <Workspace key={wsKey} reading={reading} titleId="tj-reading-title" onBack={backToHall} backLabel={t('Back to the introduction', 'அறிமுகத்துக்குத் திரும்பு')}
+          <Workspace key={wsKey} reading={reading} titleId="tj-reading-title" onBack={quick ? walkAgain : backToHall}
+            backLabel={quick ? t('Walk through the temple', 'கோயில் வழியே நடந்து செல்லுங்கள்') : t('Back to the introduction', 'அறிமுகத்துக்குத் திரும்பு')}
             history={<SavedReadings active={wsOpen && !locked} />} />
           <SiteInfo />
         </div>
       </div>
+      {/* On a tall screen, the daylight of the courtyard the visitor steps out
+          into, which clears to the page (temple3d.css; World.jsx marks the
+          workspace data-light) */}
+      <div className="tj-daylight" aria-hidden="true" />
     </div>
   )
 }

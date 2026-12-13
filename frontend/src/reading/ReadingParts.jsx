@@ -1,6 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLang } from '../i18n'
 import ReportReading from './ReportReading'
+import ReadingActions from './ReadingActions'
+import ReadingDetails from './ReadingDetails'
+import { fromResult } from './sheet'
 
 // the report form (ReportReading.jsx) in the workspace's style
 const REPORT_LOOK = {
@@ -134,9 +137,38 @@ export function NoTranslation({ result, onRetry, look = 'wsp' }) {
   )
 }
 
-// scope: what was read, in words ("lines 2, 3"); actions: what to do next
-export function ReadingResult({ result, scope, actions, onRetryTranslation }) {
+const NO_DETAILS = { title: '', place: '', notes: '' }
+
+/** A fresh reading's details (title, place, notes), as the reader adds them. */
+export function useResultDetails(result) {
+  const [details, setDetails] = useState(NO_DETAILS)
+  useEffect(() => { setDetails(NO_DETAILS) }, [result?.readingId])
+  const saved = row => setDetails({ title: row.title || '', place: row.place || '', notes: row.notes || '' })
+  return [details, saved]
+}
+
+/** "Saved to your readings", and the reading's own details to add. */
+export function SavedNote({ result, details, onSaved, look = 'wsp' }) {
   const { t } = useLang()
+  if (!result.readingId) return null
+  return (
+    <div className={`${look}-saved`}>
+      <p className={`${look}-saved-note`}>
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 8.5l2.6 2.6L12 5.5" /></svg>
+        {t('Saved to your readings', 'உங்கள் முடிவுகளில் சேமிக்கப்பட்டது')}
+        {result.hasPhoto && <span>{t(' · with a small copy of the photo', ' · படத்தின் சிறு நகலுடன்')}</span>}
+      </p>
+      <ReadingDetails id={result.readingId} value={details} onSaved={onSaved} look={look} />
+    </div>
+  )
+}
+
+// scope: what was read, in words ("lines 2, 3"); actions: what to do next;
+// photo: the photo on this device (for the reading sheet), if it is here
+export function ReadingResult({ result, scope, actions, onRetryTranslation, photo = null }) {
+  const { t } = useLang()
+  const [details, onSaved] = useResultDetails(result)
+  const sheet = fromResult(result, { scope, photo, details })
   const tamil = result.carved || result.raw
   const modern = result.modern && result.modern !== result.carved ? result.modern : ''
   const meaningEn = result.meaningEn || result.english
@@ -160,6 +192,8 @@ export function ReadingResult({ result, scope, actions, onRetryTranslation }) {
         {actions && <div className="wsp-actions">{actions}</div>}
       </header>
 
+      <SavedNote result={result} details={details} onSaved={onSaved} />
+
       <section className="wsp-stone" aria-label={t('Tamil, as read from the stone', 'கல்லில் உள்ளபடி')}>
         <PaneHead title={t('Tamil, as read from the stone', 'கல்லில் உள்ளபடி')} copy={tamil} />
         <Reveal text={tamil} className="wsp-ta-carved" lang="ta" />
@@ -176,6 +210,7 @@ export function ReadingResult({ result, scope, actions, onRetryTranslation }) {
         {result.failed
           ? <NoTranslation result={result} onRetry={onRetryTranslation} />
           : <Bilingual ta={result.meaningTa} en={meaningEn} />}
+        <ReadingActions sheet={sheet} />
       </section>
 
       <div className="wsp-result-body">

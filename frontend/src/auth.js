@@ -215,6 +215,47 @@ export async function twoStepDisable(password, code, google) {
 export const saveReading = reading => call('/auth/readings', reading).catch(() => null)
 // the signed-in visitor's own readings, newest first (the last 50)
 export const listReadings = () => call('/auth/readings').then(d => d.readings || [])
+// a page of readings, newest first: q finds them by title, place, notes or text;
+// before (a reading's id) gives the ones older than it. { readings, more }
+export function findReadings({ q = '', before = null, limit = 50 } = {}) {
+  const p = new URLSearchParams({ limit: String(limit) })
+  if (q.trim()) p.set('q', q.trim())
+  if (before) p.set('before', String(before))
+  return call(`/auth/readings?${p}`).then(d => ({ readings: d.readings || [], more: !!d.more }))
+}
+// name a reading, say where it is, keep notes (only the fields given change)
+export const changeReading = (id, fields) => call(`/auth/readings/${id}`, fields, 'PATCH')
+
+// The small copy of a photo kept with a reading. An <img> cannot send the
+// session's token, so it is fetched and shown from memory (an object URL),
+// once per reading while the page is open, and let go at sign-out.
+const photos = new Map()
+export function readingPhoto(id) {
+  if (!photos.has(id)) {
+    const p = fetch(`${BACKEND_URL}/auth/readings/${id}/photo`)
+      .then(r => { if (!r.ok) throw failure('No photo is kept with this reading.', r.status); return r.blob() })
+      .then(b => URL.createObjectURL(b))
+    p.catch(() => photos.delete(id))
+    photos.set(id, p)
+  }
+  return photos.get(id)
+}
+function letPhotoGo(id) {
+  const p = photos.get(id)
+  photos.delete(id)
+  p?.then(u => URL.revokeObjectURL(u), () => {})
+}
+export const forgetReadingPhoto = id => call(`/auth/readings/${id}/photo`, undefined, 'DELETE').then(d => { letPhotoGo(id); return d })
+onSessionChange(s => { if (!s) [...photos.keys()].forEach(letPhotoGo) })
+
+// Readings that carry on on the server (backend/jobs.py): the photo is sent
+// once, and the page asks how far the reading has got.
+export async function startReadingJob(form) {
+  const { data } = await axios.post(`${BACKEND_URL}/reading-jobs`, form, { timeout: 180000 })
+  return data
+}
+export const readingJob = id => call(`/reading-jobs/${encodeURIComponent(id)}`)
+export const stopReadingJob = id => call(`/reading-jobs/${encodeURIComponent(id)}`, undefined, 'DELETE').catch(() => null)
 // removes one of them for good (the server refuses anyone else's)
 export const deleteReading = id => call(`/auth/readings/${id}`, undefined, 'DELETE')
 

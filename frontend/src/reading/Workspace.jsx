@@ -6,6 +6,7 @@ import { useSlow } from '../useSlow'
 import { MAX_REGIONS, Picture } from './Picture'
 import { READ_MODES as MODES, ModeIcon } from './guides'
 import { isPhoneOrTablet } from '../siteKind'
+import { SavedPhoto } from './ReadingDetails'
 import '../theme/workspace.css'
 
 // The workspace: one page for reading one photo.
@@ -269,7 +270,20 @@ function useBringIntoView(ref, when = true) {
   }, [when]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-function ProcessView({ picture, fileName, scope, step, onCancel }) {
+// In place of the photo when it is not on this page (a reading picked up
+// after a reload): the small copy kept with the reading, or a plain card.
+function PhotoAway({ result }) {
+  const { t } = useLang()
+  if (result?.hasPhoto && result.readingId) return <SavedPhoto id={result.readingId} className="wsp-photo-kept" />
+  return (
+    <div className="wsp-photo-away">
+      <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x="6" y="10" width="36" height="28" rx="3" /><path d="M6 32l10-8 8 6 6-5 12 9" /><circle cx="33" cy="19" r="3" /></svg>
+      <p>{t('The photo was sent before the page was reloaded, so it is not shown here.', 'பக்கம் மீண்டும் ஏற்றப்படும் முன்பே படம் அனுப்பப்பட்டது; அதனால் அது இங்கே காட்டப்படவில்லை.')}</p>
+    </div>
+  )
+}
+
+function ProcessView({ picture, fileName, scope, step, ahead = 0, onCancel }) {
   const { t } = useLang()
   const box = useRef(null)
   useBringIntoView(box)
@@ -312,7 +326,9 @@ function ProcessView({ picture, fileName, scope, step, onCancel }) {
           <span style={{ transform: `scaleX(${shown.current.toFixed(4)})` }} />
         </div>
         <p className="wsp-meter-row">
-          <span>{t(...PROCESS[s].title)}…</span>
+          <span>{ahead > 0
+            ? t(`Waiting for its turn: ${ahead} ${ahead === 1 ? 'reading' : 'readings'} ahead`, `வரிசையில் காத்திருக்கிறது: முன்னால் ${ahead} வாசிப்புகள்`)
+            : <>{t(...PROCESS[s].title)}…</>}</span>
           <span className="wsp-clock"><span className="visually-hidden">{t('Time taken', 'ஆன நேரம்')} </span>{clock}</span>
         </p>
 
@@ -331,9 +347,9 @@ function ProcessView({ picture, fileName, scope, step, onCancel }) {
 
         <div className="wsp-process-foot">
           <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7.5" /><path d="M10 9v4.5M10 6.4v.1" /></svg>
-          <p>{t('You can stay on this page while it works. The reading is saved to your account as soon as it is ready.',
-            'இது முடியும் வரை இந்தப் பக்கத்திலேயே இருக்கலாம். முடிவு தயாரானதும் உங்கள் கணக்கில் சேமிக்கப்படும்.')}</p>
-          <button type="button" className="wsp-btn wsp-btn--small" onClick={onCancel}>{t('Cancel', 'ரத்து செய்')}</button>
+          <p>{t('You can leave or close this page: the reading carries on, and is saved to your readings as soon as it is ready. Come back to see it here.',
+            'இந்தப் பக்கத்தை விட்டுச் செல்லலாம் அல்லது மூடலாம்: வாசிப்பு தொடரும், முடிந்ததும் உங்கள் முடிவுகளில் சேமிக்கப்படும். திரும்பி வந்தால் இங்கேயே பார்க்கலாம்.')}</p>
+          <button type="button" className="wsp-btn wsp-btn--small" onClick={onCancel}>{t('Stop reading', 'படிப்பதை நிறுத்து')}</button>
         </div>
       </div>
     </section>
@@ -343,7 +359,7 @@ function ProcessView({ picture, fileName, scope, step, onCancel }) {
 // history: what to show under the upload area (the visitor's saved readings)
 export default function Workspace({ reading, onBack, backLabel, titleId = 'wsp-title', history = null }) {
   const { t } = useLang()
-  const { file, url, stage, step, result, error, busy, lines, choose, start, edit, retryTranslation } = reading
+  const { url, name, stage, step, ahead, result, error, busy, lines, resumed, keepPhoto, setKeepPhoto, choose, start, edit, retryTranslation } = reading
   const [mode, setMode] = useState(null) // lines | regions | whole, once chosen
   const [dialog, setDialog] = useState(false)
   const [picked, setPicked] = useState([])
@@ -376,6 +392,12 @@ export default function Workspace({ reading, onBack, backLabel, titleId = 'wsp-t
   const current = stage === 'empty' ? 0 : stage === 'done' || busy ? 2 : 1
   const live = stage === 'ready' && !!mode
   const view = stage === 'ready' || !read ? { mode, picked, regions } : read
+  // what a reading picked up after a reload covers (from its job), or the last one's
+  const after = resumed || result
+  const readScope = read ? null
+    : after?.choice === 'lines' && after.labels?.length ? { mode: 'lines', picked: after.labels, regions: [] }
+      : after?.choice === 'regions' ? { mode: 'regions', picked: [], regions: [{}] }
+        : { mode: 'whole', picked: [], regions: [] }
   const scope = v => (v.mode === 'lines'
     ? t(v.picked.length === 1 ? `line ${v.picked[0]}` : `lines ${v.picked.join(', ')}`, v.picked.length === 1 ? `வரி ${v.picked[0]}` : `வரிகள் ${v.picked.join(', ')}`)
     : v.mode === 'regions'
@@ -408,18 +430,20 @@ export default function Workspace({ reading, onBack, backLabel, titleId = 'wsp-t
 
       {stage === 'empty' ? <UploadPage onPick={pick} onCamera={snap} dragging={dragging} history={history} /> : busy ? (
         <ProcessView
-          picture={<Picture url={url} lines={lines} mode={view.mode} picked={view.picked} regions={view.regions} live={false} busy phase={Math.min(Math.max(step, 0), 2)} />}
-          fileName={file?.name} scope={read ? scope(read) : t('the whole photo', 'முழுப் படம்')} step={step} onCancel={edit} />
+          picture={url
+            ? <Picture url={url} lines={lines} mode={view.mode} picked={view.picked} regions={view.regions} live={false} busy phase={Math.min(Math.max(step, 0), 2)} />
+            : <PhotoAway />}
+          fileName={name} scope={scope(read || readScope)} step={step} ahead={ahead} onCancel={edit} />
       ) : (
         <div className={`wsp-desk${dragging ? ' is-over' : ''}${stage === 'done' && result ? ' is-done' : ''}`}>
           <section className="wsp-stage" aria-label={t('Your photo', 'உங்கள் படம்')}>
-            <Picture url={url} lines={lines} mode={view.mode} picked={view.picked} regions={view.regions} live={live} busy={busy}
+            {!url ? <PhotoAway result={result} /> : <Picture url={url} lines={lines} mode={view.mode} picked={view.picked} regions={view.regions} live={live} busy={busy}
               scanning={stage === 'ready' && !found}
               onToggle={id => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id].sort((a, b) => a - b)))}
               onAddRegion={r => setRegions(rs => [...rs, r].slice(0, MAX_REGIONS))}
-              onRemoveRegion={i => setRegions(rs => rs.filter((_, k) => k !== i))} />
+              onRemoveRegion={i => setRegions(rs => rs.filter((_, k) => k !== i))} />}
             <div className="wsp-file">
-              <span>{file?.name}</span>
+              <span>{name}</span>
               <span className="wsp-file-actions">
                 <button type="button" className="wsp-link" onClick={pick} disabled={busy}>{t('Change photo', 'படத்தை மாற்று')}</button>
                 <button type="button" className="wsp-link" onClick={snap} disabled={busy}>{t('Take a new photo', 'புதிய படம் எடு')}</button>
@@ -462,6 +486,13 @@ export default function Workspace({ reading, onBack, backLabel, titleId = 'wsp-t
                   )}
                   {mode === 'whole' && <p className="wsp-howto">{t('Every line on the photo is read, from top to bottom. For the clearest meaning of one part, choose its lines instead.', 'படத்தில் உள்ள எல்லா வரிகளும் மேலிருந்து கீழாகப் படிக்கப்படும். ஒரு பகுதிக்குத் தெளிவான பொருள் வேண்டுமென்றால், அதன் வரிகளைத் தேர்வு செய்யுங்கள்.')}</p>}
                 </div>
+                <label className="wsp-keep">
+                  <input type="checkbox" checked={keepPhoto} onChange={e => setKeepPhoto(e.target.checked)} />
+                  <span>
+                    <strong>{t('Keep a small copy of the photo with this reading', 'இந்த முடிவுடன் படத்தின் சிறு நகலை வைத்திரு')}</strong>
+                    <span>{t('Only if you tick this. It is kept in your account, without its location, and you can delete it at any time.', 'இதைத் தேர்வு செய்தால் மட்டுமே. இடவிவரம் நீக்கப்பட்டு உங்கள் கணக்கில் வைக்கப்படும்; எப்போது வேண்டுமானாலும் நீக்கலாம்.')}</span>
+                  </span>
+                </label>
                 <div className="wsp-start-row">
                   <button type="button" className="wsp-btn wsp-btn--primary wsp-start" disabled={!canStart} onClick={go}>
                     {t('Start reading', 'படிக்கத் தொடங்கு')}
@@ -493,7 +524,7 @@ export default function Workspace({ reading, onBack, backLabel, titleId = 'wsp-t
             )}
 
             {stage === 'done' && result && (
-              <ReadingResult result={result} scope={read ? scope(read) : t('the whole photo', 'முழுப் படம்')} onRetryTranslation={retryTranslation}
+              <ReadingResult result={result} scope={scope(read || readScope)} onRetryTranslation={retryTranslation} photo={url}
                 actions={(
                   <>
                     <button type="button" className="wsp-btn wsp-btn--primary" onClick={edit}>{t('Read another part', 'வேறு பகுதியைப் படி')}</button>

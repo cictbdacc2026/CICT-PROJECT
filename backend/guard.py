@@ -52,7 +52,7 @@ class RequestGuard:
             if message["type"] == "http.response.start":
                 started = True
                 extra = [(b"x-request-id", rid.encode())] + self._HEADERS
-                if path.startswith("/auth"):
+                if path.startswith(("/auth", "/reading-jobs")):
                     extra.append((b"cache-control", b"no-store"))
                 if scope.get("scheme") == "https":
                     extra.append((b"strict-transport-security", b"max-age=31536000"))

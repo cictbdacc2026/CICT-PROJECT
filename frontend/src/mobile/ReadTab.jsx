@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useLang } from '../i18n'
 import { useSlow } from '../useSlow'
 import { MAX_REGIONS, Picture } from '../reading/Picture'
-import { Bilingual, ContextNote, CopyButton, NoTranslation, Reveal } from '../reading/ReadingParts'
+import { Bilingual, ContextNote, CopyButton, NoTranslation, Reveal, SavedNote, useResultDetails } from '../reading/ReadingParts'
+import ReadingActions from '../reading/ReadingActions'
+import { SavedPhoto } from '../reading/ReadingDetails'
+import { fromResult } from '../reading/sheet'
 import { isPhoneOrTablet } from '../siteKind'
 import { useBackStep } from './back'
 import { ActionBar, FlowBar, Icon, Sheet, Spinner } from './ui'
@@ -23,9 +26,11 @@ const REPORT_LOOK = {
 //             first time for each photo), then tap the lines (or mark an
 //             area, or take the whole photo), then Start;
 //   reading – what is being read, step by step;
-//   result  – the Tamil as read, and its meaning in Tamil and in English, to copy or share.
+//   result  – the Tamil as read, and its meaning in Tamil and in English, to
+//             copy, share or print, with a title, place and notes to add.
 // The reading itself (useInscriptionReading) belongs to the signed-in screens,
-// so it carries on while the visitor looks at another tab.
+// so it carries on while the visitor looks at another tab; it runs on the
+// server, so it also carries on if the page is closed, and comes back here.
 
 const ACCEPT = 'image/jpeg,image/png,image/webp'
 
@@ -243,7 +248,7 @@ function Areas({ regions, setRegions, noLines }) {
   )
 }
 
-function Progress({ step }) {
+function Progress({ step, ahead = 0 }) {
   const { t } = useLang()
   const { s, frac, clock } = useProgress(step)
   return (
@@ -252,7 +257,9 @@ function Progress({ step }) {
         <span>{t(`Step ${s + 1} of ${PROCESS.length}`, `படி ${s + 1} / ${PROCESS.length}`)}</span>
         <span className="m-clock"><span className="m-hidden">{t('Time taken', 'ஆன நேரம்')} </span>{clock}</span>
       </p>
-      <h2 className="m-title m-title--sm">{t(...PROCESS[s].title)}…</h2>
+      <h2 className="m-title m-title--sm">{ahead > 0
+        ? t(`Waiting for its turn: ${ahead} ahead`, `வரிசையில் காத்திருக்கிறது: முன்னால் ${ahead}`)
+        : <>{t(...PROCESS[s].title)}…</>}</h2>
       <div className="m-meter" role="progressbar" aria-label={t('Progress', 'முன்னேற்றம்')} aria-valuemin={1} aria-valuemax={PROCESS.length}
         aria-valuenow={s + 1} aria-valuetext={t(`Step ${s + 1} of ${PROCESS.length}: ${PROCESS[s].title[0]}`, `படி ${s + 1} / ${PROCESS.length}: ${PROCESS[s].title[1]}`)}>
         <span style={{ transform: `scaleX(${frac.toFixed(4)})` }} />
@@ -269,35 +276,27 @@ function Progress({ step }) {
           )
         })}
       </ol>
-      <p className="m-note">{t('Keep this page open while it works; it usually takes under a minute. Each finished reading is saved to your account.',
-        'இது முடியும் வரை இந்தப் பக்கத்தைத் திறந்தே வையுங்கள்; பொதுவாக ஒரு நிமிடத்துக்குள் முடியும். முடிந்த ஒவ்வொரு முடிவும் உங்கள் கணக்கில் சேமிக்கப்படும்.')}</p>
+      <p className="m-note">{t('It usually takes under a minute. You can close this page: the reading carries on, and is saved to your readings when it is ready.',
+        'பொதுவாக ஒரு நிமிடத்துக்குள் முடியும். இந்தப் பக்கத்தை மூடலாம்: வாசிப்பு தொடரும், முடிந்ததும் உங்கள் முடிவுகளில் சேமிக்கப்படும்.')}</p>
     </div>
   )
 }
 
-export function ShareButton({ title, text, className = 'm-btn m-btn--block' }) {
+function Result({ result, scope, onRetry, photo }) {
   const { t } = useLang()
-  if (!text || typeof navigator === 'undefined' || !navigator.share) return null
-  return (
-    <button type="button" className={className} onClick={() => navigator.share({ title, text }).catch(() => {})}>
-      <Icon name="share" />{t('Share', 'பகிர்')}
-    </button>
-  )
-}
-
-function Result({ result, scope, onRetry }) {
-  const { t } = useLang()
+  const [details, onSaved] = useResultDetails(result)
+  const sheet = fromResult(result, { scope, photo, details })
   const tamil = result.carved || result.raw
   const modern = result.modern && result.modern !== result.carved ? result.modern : ''
   const byLine = result.lineBreakdown?.length
     ? result.lineBreakdown.map(l => ({ tamil: l.epigraphic_text, modern: l.modern_meaning, english: l.english_translation }))
     : (result.lines || []).map(l => ({ tamil: l.text }))
   const meaningEn = result.meaningEn || result.english
-  const shareText = [tamil, modern, result.meaningTa, meaningEn].filter(Boolean).join('\n\n')
   return (
     <article className="m-result" aria-labelledby="m-result-title">
       <p className="m-result-scope"><span className="m-tick" aria-hidden="true"><Icon name="check" /></span>{t('Read', 'படித்தது')}: <strong>{scope}</strong></p>
       <h2 id="m-result-title" className="m-hidden">{t('Your reading', 'படித்த முடிவு')}</h2>
+      <SavedNote result={result} details={details} onSaved={onSaved} look="m" />
 
       <section className="m-card">
         <header className="m-card-head"><h3>{t('Tamil, as read from the stone', 'கல்லில் உள்ளபடி')}</h3><CopyButton text={tamil} label={t('Copy', 'நகலெடு')} /></header>
@@ -318,7 +317,7 @@ function Result({ result, scope, onRetry }) {
           : <Bilingual ta={result.meaningTa} en={meaningEn} look="m" />}
       </section>
 
-      <ShareButton title={t('A Tamil inscription, read', 'படித்த தமிழ்க் கல்வெட்டு')} text={shareText} />
+      <ReadingActions sheet={sheet} look="m" />
 
       <ContextNote result={result} />
 
@@ -356,7 +355,7 @@ function Result({ result, scope, onRetry }) {
 
 export default function ReadTab({ reading, visible }) {
   const { t } = useLang()
-  const { file, url, stage, step, result, error, busy, lines, choose, start, edit, clear, retryTranslation } = reading
+  const { url, name, stage, step, ahead, result, error, busy, lines, resumed, keepPhoto, setKeepPhoto, choose, start, edit, clear, retryTranslation } = reading
   const phone = isPhoneOrTablet()
   const gallery = useRef(null)
   const camera = useRef(null)
@@ -398,6 +397,10 @@ export default function ReadTab({ reading, visible }) {
       ? t(v.regions.length === 1 ? 'the area you marked' : `the ${v.regions.length} areas you marked`, v.regions.length === 1 ? 'நீங்கள் குறித்த பகுதி' : `நீங்கள் குறித்த ${v.regions.length} பகுதிகள்`)
       : t('the whole photo', 'முழுப் படம்'))
   const view = stage === 'ready' || !read ? { mode, picked, regions } : read
+  // what a reading picked up after a reload covers (from its job), or the last one's
+  const after = resumed || result
+  const readScope = read || (after?.choice === 'lines' && after.labels?.length ? { mode: 'lines', picked: after.labels, regions: [] }
+    : after?.choice === 'regions' ? { mode: 'regions', picked: [], regions: [{}] } : { mode: 'whole', picked: [], regions: [] })
 
   const inputs = (
     <>
@@ -427,7 +430,13 @@ export default function ReadTab({ reading, visible }) {
     )
   }
 
-  const picture = (props = {}, kind = '') => (
+  const picture = (props = {}, kind = '') => (!url ? (
+    <div className={`m-photo m-photo--away${kind ? ` m-photo--${kind}` : ''}`}>
+      {result?.hasPhoto && result.readingId
+        ? <SavedPhoto id={result.readingId} className="m-photo-kept" />
+        : <p className="m-photo-away"><Icon name="image" />{t('The photo was sent before the page was reloaded, so it is not shown here.', 'பக்கம் மீண்டும் ஏற்றப்படும் முன்பே படம் அனுப்பப்பட்டது; அதனால் அது இங்கே காட்டப்படவில்லை.')}</p>}
+    </div>
+  ) : (
     <div className={`m-photo${kind ? ` m-photo--${kind}` : ''}`}>
       <Picture url={url} lines={lines} mode={view.mode} picked={view.picked} regions={view.regions}
         onToggle={id => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id].sort((a, b) => a - b)))}
@@ -435,7 +444,7 @@ export default function ReadTab({ reading, visible }) {
         onRemoveRegion={i => setRegions(rs => rs.filter((_, k) => k !== i))}
         live={false} busy={false} {...props} />
     </div>
-  )
+  ))
 
   const title = busy ? t('Reading…', 'படிக்கிறது…')
     : stage === 'done' ? t('Your reading', 'படித்த முடிவு')
@@ -454,7 +463,7 @@ export default function ReadTab({ reading, visible }) {
           <>
             {picture({ live: found && !!mode, scanning: !found })}
             <div className="m-photo-row">
-              <span className="m-file">{file?.name}</span>
+              <span className="m-file">{name}</span>
               <span className="m-photo-actions">
                 {phone && <button type="button" className="m-link" onClick={openCamera}>{t('Retake', 'மீண்டும் எடு')}</button>}
                 <button type="button" className="m-link" onClick={openGallery}>{t('Change', 'மாற்று')}</button>
@@ -480,6 +489,13 @@ export default function ReadTab({ reading, visible }) {
                     <p className="m-howto">{t('Every line on the photo is read, from top to bottom. For the clearest meaning of one part, choose its lines instead.', 'படத்தில் உள்ள எல்லா வரிகளும் மேலிருந்து கீழாகப் படிக்கப்படும். ஒரு பகுதிக்குத் தெளிவான பொருள் வேண்டுமென்றால், அதன் வரிகளைத் தேர்வு செய்யுங்கள்.')}</p>
                   </div>
                 )}
+                <label className="m-keep">
+                  <input type="checkbox" checked={keepPhoto} onChange={e => setKeepPhoto(e.target.checked)} />
+                  <span>
+                    <strong>{t('Keep a small copy of the photo', 'படத்தின் சிறு நகலை வைத்திரு')}</strong>
+                    <span>{t('Only if you tick this. Kept with the reading in your account, without its location; delete it any time.', 'தேர்வு செய்தால் மட்டுமே. இடவிவரம் நீக்கப்பட்டு உங்கள் கணக்கில் முடிவுடன் வைக்கப்படும்; எப்போதும் நீக்கலாம்.')}</span>
+                  </span>
+                </label>
                 {!noLines && <WhyLines />}
               </>
             )}
@@ -489,7 +505,7 @@ export default function ReadTab({ reading, visible }) {
         {busy && (
           <>
             {picture({ busy: true, phase: Math.min(Math.max(step, 0), 2) })}
-            <Progress step={step} />
+            <Progress step={step} ahead={ahead} />
           </>
         )}
 
@@ -506,7 +522,7 @@ export default function ReadTab({ reading, visible }) {
         {stage === 'done' && result && (
           <>
             {picture({}, 'small')}
-            <Result result={result} scope={read ? scope(read) : t('the whole photo', 'முழுப் படம்')} onRetry={retryTranslation} />
+            <Result result={result} scope={scope(readScope)} onRetry={retryTranslation} photo={url} />
           </>
         )}
       </main>

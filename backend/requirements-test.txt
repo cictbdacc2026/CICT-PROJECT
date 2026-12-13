@@ -7,4 +7,5 @@ python-multipart>=0.0.6
 PyJWT>=2.8.0
 cryptography>=42
 segno>=1.6
+Pillow>=11       # the small copy of a photo kept with a reading (jobs.py)
 pytest>=8

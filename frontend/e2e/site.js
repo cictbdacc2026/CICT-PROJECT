@@ -83,6 +83,56 @@ export async function samplePhoto(page) {
   return { name: 'stone.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') }
 }
 
+// A photo with three lines, read and translated by a stand-in reading job
+// (backend/jobs.py): the job is queued, then reading, then done and saved as
+// reading 41. Returns what the page sent (the photo's form, its details).
+export const MEANING = {
+  ai_refined_sentence: 'வடகரை யரசு', modern_tamil_sentence: 'வடகரையில் அரசு', english_translation: 'The king, on the northern bank.',
+  tamil_meaning: 'வடக்குக் கரையில் அரசனின் ஆட்சி இருந்தது.', plain_english: 'The king ruled on the northern bank.',
+  ai_meaning: 'ஓர் இடத்தையும் அரசனையும் குறிக்கும் சிறு வரி.', english_meaning: 'A short line naming a place and the king.', line_breakdown: [],
+}
+export const JOB_DONE = {
+  id: 'job-1', stage: 'done', filename: 'stone.jpg', choice: 'lines', labels: [2], reading_id: 41, has_photo: false,
+  result: { raw: 'வ ட க ரை ய ர சு', lines: [{ line: 1, text: 'வடகரையரசு' }], alternatives: [], refined: MEANING, refine_error: null },
+}
+export async function standInReading(page, { done = JOB_DONE } = {}) {
+  const sent = { form: null, polls: 0, stopped: false, changes: [] }
+  // three level lines, in the shape /detect-lines gives
+  const line = (id, y) => ({ id, a: 0, b: y, x0: 80, x1: 1080, up: 55, down: 55, boxes: 8, pts: [[80, y - 55], [1080, y - 55], [1080, y + 55], [80, y + 55]] })
+  await page.route(api('detect-lines'), r => json(r, 200, { width: 1200, height: 800, lines: [line(1, 175), line(2, 355), line(3, 535)] }))
+  await page.route(api('reading-jobs'), r => {
+    sent.form = r.request().postDataBuffer()?.toString('latin1') || ''
+    return json(r, 200, { id: 'job-1', stage: 'queued', ahead: 1, filename: 'stone.jpg', choice: 'lines', labels: [2] })
+  })
+  await page.route(api('reading-jobs/job-1'), r => {
+    if (r.request().method() === 'DELETE') { sent.stopped = true; return json(r, 200, { id: 'job-1', stage: 'cancelled' }) }
+    sent.polls++
+    return json(r, 200, sent.polls < 2 ? { id: 'job-1', stage: 'reading', filename: 'stone.jpg', choice: 'lines', labels: [2] } : done)
+  })
+  await page.route(api('auth/readings/41'), r => {
+    const change = JSON.parse(r.request().postData() || '{}')
+    sent.changes.push(change)
+    return json(r, 200, { id: 41, created_at: '2026-12-13T10:00:00+00:00', filename: 'stone.jpg', reading: 'வடகரை யரசு', title: null, place: null, notes: null, has_photo: false, ...change })
+  })
+  return sent
+}
+
+// Stand-ins for what the page can do with a reading outside itself: the
+// clipboard, the share sheet and the print dialog. What they were given is
+// kept on window (__copied, __shared, __printed: the reading sheet's text).
+export async function standInDevice(page, { share = true } = {}) {
+  await page.addInitScript(withShare => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: t => { window.__copied = t; return Promise.resolve() } } })
+    if (withShare) navigator.share = d => { window.__shared = d; return Promise.resolve() }
+    else delete Navigator.prototype.share
+    window.print = () => {
+      const sheet = document.querySelector('.rs-print')
+      window.__printed = sheet ? sheet.innerText : ''
+      window.__printedPhoto = !!sheet?.querySelector('.rs-photo img')
+    }
+  }, share)
+}
+
 // A stand-in for Google's sign-in script (account/GoogleButton.jsx loads it from
 // accounts.google.com when the server has a Google client ID): its button hands
 // back a made-up ID token at once. The real script is never fetched.

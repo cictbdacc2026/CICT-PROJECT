@@ -116,6 +116,7 @@ from nlp_engine import nlp_engine
 from gemini_engine import gemini_epigraphic_refine, is_gemini_enabled
 import activity
 import auth
+import jobs
 import reports
 import usage
 from guard import RequestGuard
@@ -746,8 +747,12 @@ async def translate(
 
 def _translate_pipeline(raw: bytes, fname: Optional[str], mode: str, merge_gap: int,
                         custom_boxes: Optional[List[Dict]], is_region_active: bool,
-                        selection: Optional[Dict]) -> "TranslateResponse":
-    """The reading itself. Runs in a worker thread, one reading at a time (see run_model)."""
+                        selection: Optional[Dict], progress=None) -> "TranslateResponse":
+    """The reading itself. Runs in a worker thread, one reading at a time (see run_model).
+    progress, if given, is told each step as it begins ("finding", then "reading"): a
+    reading job (jobs.py) shows it to the reader, and stops the reading there if asked."""
+    if progress:
+        progress("finding")
     # ── 1. Decode image ─────────────────────────────────────────────────
     img_hash = compute_image_hash(raw)
     image = _decode_image(raw)
@@ -854,6 +859,8 @@ def _translate_pipeline(raw: bytes, fname: Optional[str], mode: str, merge_gap: 
         )
 
     # ── 3. Classify all crops in one batch ──────────────────────────────
+    if progress:
+        progress("reading")
     try:
         crops   = [r["crop"] for r in regions]
         results = classifier.classify_batch(crops)
@@ -1101,16 +1108,23 @@ async def refine_ai_endpoint(req: RefineRequest, user: Dict = Depends(current_us
     The same letters again get the answer already made (no limit used, no wait);
     otherwise the account's daily limit applies (usage.py).
     """
-    key = usage.cache_key({"raw": req.raw_characters, "alts": req.alternative_sentences or [],
-                           "lines": req.line_groups or []})
+    return RefineResponse(**await refine_letters(req.raw_characters, req.alternative_sentences or [],
+                                                 req.line_groups or [], user))
+
+
+async def refine_letters(raw_characters: List[str], alternative_sentences: List[str],
+                         line_groups: List[Dict], user: Dict) -> Dict:
+    """The translation of the letters read (/refine-ai, and a reading job's last step)."""
+    key = usage.cache_key({"raw": raw_characters, "alts": alternative_sentences or [],
+                           "lines": line_groups or []})
     cached = await asyncio.to_thread(usage.cache_get, key)
     if cached is not None:
-        return RefineResponse(**cached)
+        return RefineResponse(**cached).model_dump()
     usage.check(user, "ai")
     if not is_gemini_enabled():
         raise HTTPException(status_code=503, detail="Translation is not available on this server right now. "
                                                     "The letters were read.")
-    res = await asyncio.to_thread(gemini_epigraphic_refine, req.raw_characters, req.alternative_sentences, req.line_groups)
+    res = await asyncio.to_thread(gemini_epigraphic_refine, raw_characters, alternative_sentences, line_groups)
     if not res or "full_sentence" not in res:
         raise HTTPException(status_code=503, headers={"Retry-After": "60"},
                             detail="Translation is busy right now. The letters were read; try the translation again in a minute.")
@@ -1143,7 +1157,17 @@ async def refine_ai_endpoint(req: RefineRequest, user: Dict = Depends(current_us
     )
     usage.add(user, "ai")
     await asyncio.to_thread(usage.cache_put, key, answer.model_dump())
-    return answer
+    return answer.model_dump()
+
+
+# ── Readings that carry on without the page (jobs.py) ──
+async def _job_read(raw: bytes, fname: Optional[str], selection: Optional[Dict], progress) -> Dict:
+    result = await run_model(_translate_pipeline, raw, fname, "smart", 4, None, False, selection, progress)
+    return result.model_dump()
+
+
+jobs.configure(read=_job_read, translate=refine_letters, read_photo=read_photo)
+app.include_router(jobs.build_router(current_user))
 
 
 class RememberRequest(BaseModel):
