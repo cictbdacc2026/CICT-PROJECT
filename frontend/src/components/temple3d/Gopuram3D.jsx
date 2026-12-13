@@ -1,17 +1,30 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { useSurface, gold } from './materials'
-import { MODEL } from './models'
+import { MODEL, GOPURAM_STYLE } from './models'
 import TempleDoor from './Door'
 import { makeCanvas, canvasTexture } from './canvasArt'
 import { mouldedBlock, ADHISHTHANA, KANTHA } from './mouldings'
-import { LIGHT_ASSETS, START_RATIO, aniso } from './device'
+import { LIGHT_ASSETS, LITE, RICH, SAVE_DATA, START_RATIO, TOUCH, aniso } from './device'
+import CholaTower, { useCholaMaterials } from './GopuramChola'
+import PaintedTower, { usePaintedMaterials } from './GopuramPainted'
+import { CHOLA_BASE } from './cholaTower'
 
-// Gopuram of the Uthirakosamangai temple (photogrammetry, Archéomatique).
-// The scan supplies everything from the carved, pilastered stone wall up to
-// the crown; below it stands a granite plinth in the usual stepped mouldings,
-// and the gateway runs through both to the pillared hall. Scan units → metres:
+// The gateway tower. By default it is the scanned Uthirakosamangai gopuram.
+// Two others are kept, each whole (GOPURAM_STYLE in models.jsx, or ?gopuram=
+// in the address): 'painted', built from code to the scan's measure and
+// painted after it (paintedTower.js); and 'chola', also built from code,
+// after the Keralantakan gateway at Thanjavur (cholaTower.js). All stand on
+// the same granite plinth, with the same stone-lined passage and the same
+// door, so the walk through the gate is the same with any of them.
+//
+// The scan: the gopuram of the Uthirakosamangai temple (photogrammetry,
+// Archéomatique). It supplies everything from the carved, pilastered stone
+// wall up to the crown; below it stands a granite plinth in the usual stepped
+// mouldings, and the gateway runs through both to the pillared hall. Scan
+// units → metres:
 const K = 2.4
 const PLINTH_H = 2.16 // the scan was cut just above its weathered plinth
 const SILL = 0.9
@@ -24,35 +37,70 @@ const BASE_W = 14.6, BASE_D = 10.6
 const POTS_X = [-0.74, -0.49, -0.18, 0.08, 0.33, 0.59, 0.85, 1.15]
 const POTS_Y = 10.27, POTS_Z = -0.15
 
-// The GLB ships a 2K atlas for a fast first frame; where the scene is drawn
-// 1600 pixels wide or more (device.js), the 4K atlas replaces it once the page
-// has settled.
+// The GLB ships a 2K atlas for a fast first frame. The 4K atlas replaces it
+// once the page has settled, where it shows: on a scene drawn 1600 pixels wide
+// or more (device.js), and on a phone or tablet, on whose screen the tower
+// comes so close at the gate that its photographs are seen finer than the 2K
+// holds, if it can hold the 4K: a capable one (RICH), or one whose browser
+// says it has 4 GB or more (Safari says nothing: there, a capable one only).
+// Not with data saver on, nor where the chip takes no texture that large. It
+// is decoded before it is put on, off the page's own thread, so nothing stops
+// when it is; the 2K is let go.
+function wantsSharper(gl) {
+  if (SAVE_DATA || gl.capabilities.maxTextureSize < 4096) return false
+  if (!LIGHT_ASSETS) return window.innerWidth * Math.max(window.devicePixelRatio || 1, START_RATIO) >= 1600
+  return RICH || (TOUCH && navigator.deviceMemory >= 4)
+}
+// (Safari decodes an <img> off its thread too; three's GLTFLoader also keeps
+// away from its createImageBitmap)
+const SAFARI = typeof navigator !== 'undefined' && /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
+function decodedPicture(url) {
+  if (!SAFARI && typeof createImageBitmap === 'function') {
+    return fetch(url)
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.blob() })
+      .then(blob => createImageBitmap(blob, { premultiplyAlpha: 'none' }))
+  }
+  const img = new Image()
+  img.crossOrigin = 'anonymous'
+  img.src = url
+  return img.decode().then(() => img)
+}
+// once for the page: the three towers (the gate and the two far off) share
+// the material, which outlives each of them
 let upgraded = false
-function useSharperTower(material) {
+function useSharperTower(material, gl) {
   useEffect(() => {
-    if (upgraded || !material) return
-    if (LIGHT_ASSETS || window.innerWidth * Math.max(window.devicePixelRatio || 1, START_RATIO) < 1600) return
+    if (upgraded || !material || !wantsSharper(gl)) return
     upgraded = true
-    const id = setTimeout(() => {
-      new THREE.TextureLoader().load(MODEL.gopuram4k, tex => {
+    setTimeout(() => {
+      decodedPicture(MODEL.gopuram4k).then(picture => {
+        const old = material.map
+        const tex = new THREE.Texture(picture)
         tex.flipY = false
         tex.colorSpace = THREE.SRGBColorSpace
-        tex.anisotropy = aniso(8)
+        tex.anisotropy = TOWER_ANISO
+        if (old) { tex.wrapS = old.wrapS; tex.wrapT = old.wrapT }
+        tex.needsUpdate = true
         material.map = tex
         material.needsUpdate = true
-      })
-    }, 4000)
-    return () => clearTimeout(id)
-  }, [material])
+        old?.dispose()
+      }).catch(() => { upgraded = false })
+    }, LIGHT_ASSETS ? 2500 : 4000)
+  }, [material, gl])
 }
 
 // The scan's daylight is baked into its photographs, so it is shown unlit, in
 // its true painted colours (as the scan is presented on Sketchfab).
 const unlit = new WeakMap()
+// texture filtering at the steep angles the tower is seen at from below (less
+// on the light scene's slower chips)
+const TOWER_ANISO = LITE ? 4 : aniso(8)
 function unlitMaterial(scene) {
   if (!unlit.has(scene)) {
     let map = null
     scene.traverse(o => { if (o.isMesh && !map) map = o.material.map })
+    // (seen from below, the tower's faces are steep: filtered for that angle)
+    if (map) map.anisotropy = TOWER_ANISO
     unlit.set(scene, new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, toneMapped: false }))
   }
   return unlit.get(scene)
@@ -96,6 +144,7 @@ function trimDoorway(mesh, toGate) {
 function ScanTower() {
   const { scene } = useGLTF(MODEL.gopuram)
   const material = unlitMaterial(scene)
+  const gl = useThree(state => state.gl)
   const { tower, centre } = useMemo(() => {
     const root = scene.clone(true)
     root.updateMatrixWorld(true)
@@ -111,7 +160,7 @@ function ScanTower() {
     })
     return { tower: root, centre: c }
   }, [scene, material])
-  useSharperTower(material)
+  useSharperTower(material, gl)
   return (
     <group position-y={PLINTH_H}>
       <primitive object={tower} />
@@ -156,8 +205,7 @@ function GoldPlaque() {
 const GAP = DOOR_W + 1.24 // room for the three-band stone door frame
 const KAMPA = new THREE.BoxGeometry(0.14, KANTHA.to - KANTHA.from, 0.09)
 
-function Plinth({ gate, stone }) {
-  const hw = BASE_W / 2, hd = BASE_D / 2
+function Plinth({ gate, stone, hw = BASE_W / 2, hd = BASE_D / 2 }) {
   const geo = useMemo(() => mouldedBlock(ADHISHTHANA, hw, hd, gate ? { gap: GAP, gapFrom: SILL } : {}), [gate, hw, hd])
   const kampa = useMemo(() => {
     const out = [], y = (KANTHA.from + KANTHA.to) / 2, p = KANTHA.depth + 0.04
@@ -204,11 +252,57 @@ function Passage({ tread }) {
   )
 }
 
+// The towers built from code. The Chola tower's ground storey stands 0.14 m in
+// from the plinth's core on every side; the painted tower stands on the
+// scan's own plinth, its walls where the scan's were. The passage is cut
+// through either to the outside of its stone lining.
+const CHOLA_PLINTH = { hw: CHOLA_BASE.x + 0.14, hd: BASE_D / 2 }
+const CODE_DOOR = { halfW: DOOR_W / 2 + 0.3, top: DOOR_TOP + 0.3 }
+const CODE_BUILT = {
+  chola: { Tower: CholaTower, useMaterials: useCholaMaterials, plinth: CHOLA_PLINTH },
+  painted: { Tower: PaintedTower, useMaterials: usePaintedMaterials, plinth: { hw: BASE_W / 2, hd: BASE_D / 2 } },
+}
+/** Half the width of the gate's plinth, where the planting round it begins (Outer3D). */
+export const GATE_HALF_WIDTH = GOPURAM_STYLE === 'chola' ? CHOLA_PLINTH.hw : BASE_W / 2
+
+function CodeGopuram({ rail, gate, tread, dark }) {
+  const { Tower, useMaterials, plinth } = CODE_BUILT[GOPURAM_STYLE]
+  const materials = useMaterials()
+  return (
+    <>
+      <Plinth gate={gate} stone={materials.plinth} {...plinth} />
+      <Tower detail={gate ? 2 : 1} door={CODE_DOOR} materials={materials} />
+      {gate ? (
+        <>
+          <Passage tread={tread} />
+          <TempleDoor rail={rail} position={[0, SILL, FRONT_Z - 0.06]} width={DOOR_W} height={DOOR_TOP - SILL} open={[1.66, 1.98]} />
+        </>
+      ) : (
+        // distant towers: the doorway reads as a shadowed entrance
+        <mesh material={dark} position={[0, (SILL + CODE_DOOR.top) / 2, 0]}>
+          <boxGeometry args={[CODE_DOOR.halfW * 2 + 0.02, CODE_DOOR.top - SILL, BASE_D - 0.6]} />
+        </mesh>
+      )}
+    </>
+  )
+}
+
 export default function Gopuram3D({ rail, position = [0, 0, 0], scale = 1, gate = true }) {
-  const stone = useSurface('rock_tile_floor', [0.34, 0.34], { color: '#ece8df', roughness: 0.9, side: THREE.DoubleSide })
   const tread = useSurface('rock_tile_floor', [0.5, 0.5], { color: '#d8d2c6', roughness: 0.9 })
   const dark = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2a221b', roughness: 1 }), [])
+  if (GOPURAM_STYLE !== 'scan') {
+    return (
+      <group position={position} scale={scale}>
+        <CodeGopuram rail={rail} gate={gate} tread={tread} dark={dark} />
+      </group>
+    )
+  }
+  return <ScanGopuram rail={rail} position={position} scale={scale} gate={gate} tread={tread} dark={dark} />
+}
 
+// The scanned tower on its plinth, the one shown by default.
+function ScanGopuram({ rail, position, scale, gate, tread, dark }) {
+  const stone = useSurface('rock_tile_floor', [0.34, 0.34], { color: '#ece8df', roughness: 0.9, side: THREE.DoubleSide })
   return (
     <group position={position} scale={scale}>
       <Plinth gate={gate} stone={stone} />

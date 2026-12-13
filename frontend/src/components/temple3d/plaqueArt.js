@@ -1,5 +1,5 @@
 import { graphemes } from './canvasArt'
-import { KICKER, TITLE, RULES, FOOT, NUMS } from './Plaque'
+import { KICKER, TITLE, RULES, FOOT, NUMS, ALONG } from './Plaque'
 
 // The notice board's face, painted on a canvas: a slab of polished black
 // granite of the kind Tamil inscriptions are still cut on, its words incised
@@ -199,8 +199,142 @@ function layout(g, W, H, lang, k) {
   return { fits: y <= ruleY - footSize * 1.2, ops }
 }
 
-// Paints the whole face on `canvas` (its width : height is the slab's).
-export function drawPlaque(canvas, lang) {
+// The face read along its length (narrow screens: path.js): the words in five
+// panels side by side inside the inlay, the heading and the four rules, as
+// the page copy sets them over the face (temple3d.css, [data-pan]), with the
+// same measures, so that as the copy comes up over the painted words on the
+// way in they lie in the same places. Sizes in units of the copy's box (the
+// face, a hair inside its edge), as the copy's container units are.
+function panLayout(g, W, H, lang) {
+  const ta = lang === 'ta'
+  const pick = ([en, tm]) => (ta ? tm : en)
+  const ex = W * 0.012 / 4.4, ey = H * 0.012 / 2.0
+  const cqw = (W - 2 * ex) / 100, cqh = (H - 2 * ey) / 100
+  const f = 1.04 * cqw
+  const left = ex + 2.285 * cqw, top = ey + 5.06 * cqh, bottom = H - ey - 5.06 * cqh
+  const pw = (W - 2 * left) / PANELS, pad = 1.6 * cqw, inner = pw - 2 * pad
+  const ops = []
+  // a line's baseline in a line box `lh` high, for type `size` px
+  const base = (y, lh, size) => y + (lh - size) / 2 + 0.86 * size
+
+  // the heading's panel, its contents centred up and down
+  {
+    const cx = left + pw / 2
+    const kick = ta ? pick(KICKER) : pick(KICKER).toUpperCase()
+    const kickSize = 0.78 * f, kickLH = kickSize * 1.5, spacing = ta ? 0 : 0.3 * kickSize
+    g.font = `600 ${kickSize}px ${SANS}`; g.letterSpacing = `${spacing}px`
+    const kickLines = wrap(g, kick, inner)
+    g.letterSpacing = '0px'
+    const titleSize = (ta ? 1.9 : 2.15) * f, titleLH = titleSize * (ta ? 1.2 : 1.08)
+    g.font = `600 ${titleSize}px ${DISPLAY}`
+    const titleLines = wrap(g, pick(TITLE), inner)
+    const gap = 0.4 * f, markH = 0.9 * f * 0.84, markTop = 0.45 * f
+    const alongSize = 0.88 * f, alongLH = alongSize * 1.4, cue = 0.55 * alongSize, cueGap = 0.65 * alongSize
+    g.font = `500 ${alongSize}px ${SANS}`
+    // (the chevron kept on the line of the last word, as in the page copy)
+    let alongLines = wrap(g, pick(ALONG), inner)
+    if (g.measureText(alongLines[alongLines.length - 1]).width + cueGap + cue > inner) alongLines = wrap(g, pick(ALONG), inner - cueGap - cue)
+    const h = kickLines.length * kickLH + gap + titleLines.length * titleLH + gap + markTop + markH + gap + 2.2 * f + alongLines.length * alongLH
+    let y = (top + bottom) / 2 - h / 2
+    const kickY = y; y += kickLines.length * kickLH + gap
+    const titleY = y; y += titleLines.length * titleLH + gap + markTop
+    const markY = y + markH / 2; y += markH + gap + 2.2 * f
+    const alongY = y
+    ops.push(() => {
+      g.textAlign = 'center'
+      g.font = `600 ${kickSize}px ${SANS}`; g.letterSpacing = `${spacing}px`
+      kickLines.forEach((l, i) => incise(g, l, cx + spacing / 2, base(kickY + i * kickLH, kickLH, kickSize), kickSize, BOARD.dim))
+      g.letterSpacing = '0px'
+      g.font = `600 ${titleSize}px ${DISPLAY}`
+      titleLines.forEach((l, i) => incise(g, l, cx, base(titleY + i * titleLH, titleLH, titleSize), titleSize, BOARD.title))
+      const s = 0.36 * f, half = 3.2 * 0.9 * f + 0.7 * 0.9 * f + 0.5 * f, t = Math.max(1.5, 0.07 * f)
+      cutRect(g, cx - half, markY, 3.2 * 0.9 * f, t, BOARD.gold, 0.75)
+      cutRect(g, cx + half - 3.2 * 0.9 * f, markY, 3.2 * 0.9 * f, t, BOARD.gold, 0.75)
+      aytham(g, cx, markY + t / 2, s, BOARD.gold)
+      // the cue to read on: the words, centred, and after the last of them a
+      // chevron pointing along the slab
+      g.font = `500 ${alongSize}px ${SANS}`; g.textAlign = 'left'
+      let endX = cx, endY = alongY
+      alongLines.forEach((l, i) => {
+        const last = i === alongLines.length - 1
+        const w = g.measureText(l).width + (last ? cueGap + cue : 0)
+        const sx = cx - w / 2
+        incise(g, l, sx, base(alongY + i * alongLH, alongLH, alongSize), alongSize, BOARD.body)
+        if (last) { endX = sx + g.measureText(l).width; endY = alongY + i * alongLH }
+      })
+      const ccx = endX + cueGap + cue * 0.35, ccy = endY + alongLH / 2, c = cue * 0.5
+      g.strokeStyle = BOARD.gold; g.lineWidth = Math.max(1.5, 0.1 * alongSize); g.lineCap = 'round'; g.lineJoin = 'round'
+      g.beginPath(); g.moveTo(ccx - c * 0.5, ccy - c); g.lineTo(ccx + c * 0.5, ccy); g.lineTo(ccx - c * 0.5, ccy + c); g.stroke()
+    })
+  }
+
+  // the way on, at the foot of the last panel, under a cut line
+  const footSize = 0.86 * f, footLH = footSize * 1.45, footCue = 0.7 * footSize, footGap = 0.8 * footSize
+  g.font = `500 ${footSize}px ${SANS}`
+  const footLines = wrap(g, pick(FOOT), inner - footCue - footGap)
+  const footH = 0.85 * footSize + footLines.length * footLH + 0.3 * footSize
+  const footTop = bottom - footH
+  {
+    const x = left + 4 * pw + pad
+    ops.push(() => {
+      cutRect(g, x, footTop, inner, Math.max(1.5, 0.06 * f), BOARD.gold, 0.32)
+      g.font = `500 ${footSize}px ${SANS}`; g.textAlign = 'left'
+      const ty = footTop + 0.85 * footSize
+      footLines.forEach((l, i) => incise(g, l, x + footCue + footGap, base(ty + i * footLH, footLH, footSize), footSize, BOARD.body))
+      const s = footCue * 0.48, ccx = x + footCue / 2, ccy = ty + footLH / 2 - s * 0.2
+      g.strokeStyle = BOARD.gold; g.lineWidth = Math.max(1.5, footSize * 0.1); g.lineCap = 'round'; g.lineJoin = 'round'
+      g.beginPath(); g.moveTo(ccx - s, ccy - s * 0.5); g.lineTo(ccx, ccy + s * 0.5); g.lineTo(ccx + s, ccy - s * 0.5); g.stroke()
+    })
+  }
+
+  // the four rules, one to a panel: the number in its ring with the heading
+  // beside it, the words below; cut lines between the panels
+  const ring = 2.5 * f, headSize = (ta ? 1.04 : 1.12) * f, bodySize = (ta ? 0.92 : 0.97) * f
+  const headLH = headSize * (ta ? 1.45 : 1.3), bodyLH = bodySize * (ta ? 1.66 : 1.62)
+  const headFont = `600 ${headSize}px ${SANS}`, bodyFont = `500 ${bodySize}px ${SANS}`
+  const headX = ring + 0.75 * f
+  const rowTop = top, rowBottom = bottom - footH
+  // the rules start level with one another, together a little above the
+  // middle; in each the heading is centred on the ring, the words below
+  const sets = RULES.map(r => {
+    g.font = headFont
+    const head = wrap(g, pick(r.head), inner - headX)
+    g.font = bodyFont
+    const body = wrap(g, pick(r.body), inner)
+    const row1 = Math.max(ring, head.length * headLH)
+    return { head, body, row1, h: row1 + 1.05 * bodySize + body.length * bodyLH }
+  })
+  const areaTop = rowTop + 2 * cqh, areaBottom = rowBottom - 7 * cqh
+  const y0 = areaTop + (areaBottom - areaTop - Math.max(...sets.map(t => t.h))) / 2
+  sets.forEach(({ head, body, row1 }, i) => {
+    const px = left + (i + 1) * pw, x = px + pad
+    const headH = head.length * headLH
+    const headTop = y0 + (row1 - headH) / 2
+    const bodyTop = y0 + row1 + 1.05 * bodySize
+    ops.push(() => {
+      const rc = { x: x + ring / 2, y: y0 + row1 / 2 }
+      g.lineWidth = Math.max(1.5, 0.06 * f)
+      g.strokeStyle = 'rgba(0, 0, 0, 0.85)'
+      g.beginPath(); g.arc(rc.x - 0.03 * f, rc.y - 0.05 * f, ring / 2 - 0.06 * f, 0, Math.PI * 2); g.stroke()
+      g.strokeStyle = BOARD.gold
+      g.beginPath(); g.arc(rc.x, rc.y, ring / 2 - 0.06 * f, 0, Math.PI * 2); g.stroke()
+      g.font = `600 ${f}px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle'
+      incise(g, NUMS[i], rc.x, rc.y + 0.05 * f, f, BOARD.gold)
+      g.textBaseline = 'alphabetic'; g.textAlign = 'left'
+      g.font = headFont
+      head.forEach((l, j) => incise(g, l, x + headX, base(headTop + j * headLH, headLH, headSize), headSize, BOARD.head))
+      g.font = bodyFont
+      body.forEach((l, j) => incise(g, l, x, base(bodyTop + j * bodyLH, bodyLH, bodySize), bodySize, BOARD.body))
+      cutRect(g, px, rowTop + 3.2 * cqh, Math.max(1.5, 0.06 * f), rowBottom - rowTop - 6.4 * cqh, BOARD.gold, 0.34)
+    })
+  })
+  return { fits: true, ops }
+}
+const PANELS = 5
+
+// Paints the whole face on `canvas` (its width : height is the slab's): the
+// four rules in columns under the heading, or (`pan`) in panels side by side.
+export function drawPlaque(canvas, lang, pan = false) {
   const g = canvas.getContext('2d')
   const W = canvas.width, H = canvas.height
   g.textAlign = 'left'; g.textBaseline = 'alphabetic'
@@ -238,6 +372,11 @@ export function drawPlaque(canvas, lang) {
   }
 
   // the words, as large as fits
+  if (pan) {
+    panLayout(g, W, H, lang).ops.forEach(op => op())
+    g.textAlign = 'left'
+    return
+  }
   let k = 1.4, plan = layout(g, W, H, lang, k)
   for (let i = 0; i < 16 && !plan.fits; i++) { k *= 0.95; plan = layout(g, W, H, lang, k) }
   plan.ops.forEach(op => op())

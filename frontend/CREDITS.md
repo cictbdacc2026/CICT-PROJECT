@@ -6,7 +6,7 @@ consider linking it from a page if the site is published.
 
 | Asset | Source | Licence | Changes |
 |---|---|---|---|
-| Gopuram (Uthirakosamangai temple) | Archéomatique, Sketchfab | CC BY-NC 4.0 | Tower and carved stone wall cropped, levelled and recompressed, set on a reconstructed plinth; a copy with half-size textures for light devices (`_s`) |
+| Gopuram (Uthirakosamangai temple) | Archéomatique, Sketchfab | CC BY-NC 4.0 | Tower and carved stone wall cropped, levelled and recompressed, set on a reconstructed plinth; the 4096 texture on its own (`gopuram_4k.webp`), loaded on large screens and capable phones and tablets; a copy with half-size textures for data-saver mode (`_s`). The gopuram shown; its measurements were also used for the gopuram modelled in code, kept as a backup |
 | "Coconut Palm" | evolveduk, Sketchfab | CC BY 4.0 | Recompressed; a half-size-texture copy (`_s`) |
 | "Realistic HD Frangipani tree (1/50)" | PlantCatalog, Sketchfab | CC BY 4.0 | Recompressed; a half-size-texture copy (`_s`) |
 | "Patan Dhoka Lion - Nepal Heritage" | Dystopia, Sketchfab | CC BY-NC 4.0 | Recompressed; a half-size-texture copy (`_s`) |
@@ -14,8 +14,12 @@ consider linking it from a page if the site is published.
 | Sky "Kloofendal 48d Partly Cloudy (Pure Sky)" | Greg Zaal, Poly Haven | CC0 | Colour-graded darker blue |
 | Tree, stone, plaster, paving, wood and earth textures; island_tree_02 | Poly Haven | CC0 | — |
 
-The palm-leaf manuscript, its stand, the doors, garlands and lamps are
-modelled and painted in code (src/components/temple3d).
+The gateway tower is the Uthirakosamangai scan above. Two towers modelled
+in code are kept as alternatives: one painted, to the scan's measure
+(paintedTower.js, `?gopuram=painted`), and one in the Chola style (cholaTower.js,
+`?gopuram=chola`). The
+palm-leaf manuscript, its stand, the doors, garlands and lamps are modelled
+and painted in code too (src/components/temple3d).
 
 ## Fonts
 

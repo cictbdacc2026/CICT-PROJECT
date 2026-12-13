@@ -2,7 +2,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useTexture } from '@react-three/drei'
-import { samplePose, sampleLight, framePlaque, frameStand, framePanel, span, PLAQUE_SHOW, PLAQUE_TEXT, PANEL, WORKSPACE_OPEN, WS_FAR, RAIL_END, STAND_AT, STAND_END, BACK_IN_HALL } from './path'
+import { samplePose, sampleLight, framePlaque, frameStand, framePanel, span, plaquePan, PLAQUE_SHOW, PLAQUE_TEXT, PANEL, WORKSPACE_OPEN, WS_FAR, RAIL_END, DAYLIGHT, STAND_AT, STAND_END, BACK_IN_HALL } from './path'
 import Gopuram3D from './Gopuram3D'
 import Outer3D from './Outer3D'
 import Hall3D from './Hall3D'
@@ -188,7 +188,7 @@ function Anchors({ rail, anchors }) {
   const { camera, size } = useThree()
   const pts = useMemo(() => [0, 1, 2, 3].map(() => new THREE.Vector3()), [])
   const v = useMemo(() => new THREE.Vector3(), [])
-  const last = useRef({ size: '', tf: null, ws: null })
+  const last = useRef({ size: '', tf: null, ws: null, pan: -1 })
   const toScreen = quad => {
     for (let i = 0; i < 4; i++) {
       v.copy(quad[i]).applyMatrix4(camera.matrixWorldInverse)
@@ -206,12 +206,13 @@ function Anchors({ rail, anchors }) {
 
     const plaque = anchors.plaque
     if (plaque) {
-      const dims = `${PLAQUE_TEXT.w}x${PLAQUE_TEXT.h}x${PLAQUE_TEXT.wide}`
+      const dims = `${PLAQUE_TEXT.w}x${PLAQUE_TEXT.h}x${PLAQUE_TEXT.wide}x${PLAQUE_TEXT.pan}`
       if (dims !== L.size) {
         L.size = dims
         plaque.style.width = `${PLAQUE_TEXT.w}px`
         plaque.style.height = `${PLAQUE_TEXT.h}px`
         plaque.dataset.painted = PLAQUE_TEXT.wide ? '1' : ''
+        plaque.dataset.pan = PLAQUE_TEXT.pan ? '1' : ''
       }
       let tf = ''
       if (r > PLAQUE_SHOW[0] - 0.05 && r < PLAQUE_SHOW[3] + 0.03) {
@@ -223,13 +224,23 @@ function Anchors({ rail, anchors }) {
         plaque.style.visibility = tf ? 'visible' : 'hidden'
         if (tf) plaque.style.transform = tf
       }
+      // read along its length: the panel in front of the visitor is lit, the
+      // others dimmed (temple3d.css)
+      if (tf && PLAQUE_TEXT.pan) {
+        const s = Math.round(plaquePan(r) * 500) / 500
+        if (s !== L.pan) { L.pan = s; plaque.style.setProperty('--plq-pan', String(s)) }
+      }
     }
 
     const ws = anchors.door
     if (ws) {
+      // on a tall screen it is not laid on the slab: it is there, flat and
+      // whole, under the daylight the visitor steps out into (temple3d.css)
+      const light = PANEL.light ? '1' : ''
+      if (ws.dataset.light !== light) ws.dataset.light = light
       let tf = ''
-      if (r >= RAIL_END - 0.006) tf = 'none'
-      else if (r > WS_FAR[0] - 0.01) {
+      if (r >= RAIL_END - 0.006 || (PANEL.light && r >= DAYLIGHT[1])) tf = 'none'
+      else if (!PANEL.light && r > WS_FAR[0] - 0.01) {
         const q = toScreen(PANEL.quad)
         if (q) tf = onQuad(ws.clientWidth || size.width, ws.clientHeight || size.height, q)
       }

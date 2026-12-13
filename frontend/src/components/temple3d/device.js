@@ -3,8 +3,8 @@
 //  · high: 8 cores or more (and 8 GB or more, where the browser tells):
 //    everything at its best. The screen's full sharpness (drawn finer than
 //    the screen on an ordinary one, so edges are smooth), sharper shadows,
-//    the sharpest texture filtering, the 4K sky and tower, every tree, petal
-//    and sparkle.
+//    the sharpest texture filtering, the 4K sky, every tree, petal and
+//    sparkle. (The 4K tower is decided apart: Gopuram3D.jsx, wantsSharper.)
 //  · medium: 5 to 7 cores: the same scene, a little less sharp. A phone or
 //    tablet with a capable graphics chip (RICH, below) gets it too.
 //  · low: 4 cores or fewer, 4 GB or less, a touch-first phone or tablet
@@ -13,7 +13,8 @@
 //    fewer pixels.
 // What is downloaded is a separate choice (LIGHT_ASSETS): every phone and
 // tablet gets the smaller sky and textures, which look the same on its screen
-// and take a quarter of the graphics memory, whatever its tier.
+// and take a quarter of the graphics memory, whatever its tier. Not the
+// scanned gopuram's photographs, which the camera comes close to (models.jsx).
 // Whatever the tier, a device that cannot hold its frame rate steps down
 // one notch at a time while it runs, and back up when it can (Stage3D).
 // index.html repeats the light-assets test for its early downloads.
@@ -84,6 +85,9 @@ export const TIER = chosen || (RICH ? 'medium'
     : cores >= 8 && memory >= 8 ? 'high' : 'medium')
 // the smaller files: index.html's rule (?quality=low or high chooses by hand)
 export const LIGHT_ASSETS = asked === 'low' || (asked !== 'high' && (coarse || small || cores <= 4 || memory <= 4 || saveData))
+// data saver on: the smallest downloads of all, the gopuram's included
+// (models.jsx; index.html repeats the test)
+export const SAVE_DATA = saveData
 export const LITE = TIER === 'low'
 export const HIGH = TIER === 'high'
 
@@ -100,6 +104,8 @@ export const HIGH = TIER === 'high'
 // up to its screen's own pixels (at most 2) while it keeps up.
 const screen = win?.devicePixelRatio || 1
 export const PHONE = small && coarse
+// a touch screen (a phone or a tablet), whatever its size
+export const TOUCH = coarse
 // (one with shadows sharpens only to 1.5: finer is hard to see on a phone's
 // screen, and the gate, the costliest view, would make it step back down)
 const top = HIGH ? Math.min(2, Math.max(1.5, screen))

@@ -447,6 +447,8 @@ html.tj-locked, html.tj-locked body { overflow: hidden; overscroll-behavior: non
 }
 
 .tj-chapter--guide { height: 300vh; }
+/* read along the plaque, a panel at a time (narrow screens: rail.js, GUIDE_PAN) */
+.tj-pan .tj-chapter--guide { height: 560vh; }
 .tj-chapter--sanctum { height: 340vh; }
 
 /* ── The notice board: a slab of polished black granite, its words cut and
@@ -563,6 +565,87 @@ html.tj-locked, html.tj-locked body { overflow: hidden; overscroll-behavior: non
   .plq { padding-top: 2.6cqh; gap: 1.6cqh; }
 }
 :lang(ta) .plq-title { line-height: 1.2; }
+/* Narrow screens: the slab read along its length, never turned on end
+   (path.js). The copy covers the whole face, and its words are set in five
+   panels side by side inside the gilded inlay, as on the painted face
+   (plaqueArt.js): the heading, with a cue to read on, then the four rules,
+   the way on under the last. The camera steps from panel to panel as the
+   visitor scrolls; the panel in front of them is lit and those beside it,
+   at the screen's edges, dimmed (--plq-pan, World.jsx: 0 on the heading … 4
+   on the last rule). Sizes are in units of the face (cqw, cqh), the inlay
+   where the painted one is: 0.1 m in from the copy's edge, the outer cut
+   line 0.06 m. Nothing in it is a control, so a swipe over it scrolls on. */
+.plq-along { display: none; }
+.tj-plaque[data-pan="1"] { pointer-events: none !important; }
+.tj-plaque[data-pan="1"] .plq {
+  grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0; padding: 5.06cqh 2.285cqw; border: 0;
+  font-size: clamp(13px, 1.04cqw, 19px); line-height: 1.55;
+}
+.tj-plaque[data-pan="1"] .plq::before { inset: 5.06cqh 2.285cqw; }
+.tj-plaque[data-pan="1"] .plq::after {
+  content: ''; position: absolute; inset: 3.04cqh 1.37cqw; pointer-events: none;
+  border: 1px solid rgba(196, 156, 84, 0.42);
+  /* a gilded stud at each corner of the inlay */
+  background:
+    radial-gradient(circle, var(--plq-gold) 0 0.18em, transparent 0.22em) left calc(0.915cqw - 0.35em) top calc(2.02cqh - 0.35em) / 0.7em 0.7em,
+    radial-gradient(circle, var(--plq-gold) 0 0.18em, transparent 0.22em) right calc(0.915cqw - 0.35em) top calc(2.02cqh - 0.35em) / 0.7em 0.7em,
+    radial-gradient(circle, var(--plq-gold) 0 0.18em, transparent 0.22em) left calc(0.915cqw - 0.35em) bottom calc(2.02cqh - 0.35em) / 0.7em 0.7em,
+    radial-gradient(circle, var(--plq-gold) 0 0.18em, transparent 0.22em) right calc(0.915cqw - 0.35em) bottom calc(2.02cqh - 0.35em) / 0.7em 0.7em;
+  background-repeat: no-repeat;
+}
+/* the panel being read is lit, the others dimmed (each on its own layer, so
+   the glide costs no repainting) */
+.tj-plaque[data-pan="1"] .plq-head,
+.tj-plaque[data-pan="1"] .plq-rules li,
+.tj-plaque[data-pan="1"] .plq-foot {
+  --d: calc(var(--plq-pan, 0) - var(--k, 0));
+  opacity: calc(1 - 0.58 * min(1, max(var(--d), -1 * var(--d))));
+  will-change: opacity;
+}
+.tj-plaque[data-pan="1"] .plq-head { --k: 0; grid-column: 1; grid-row: 1 / 3; justify-content: center; gap: 0.4em; padding: 0 1.6cqw; }
+.tj-plaque[data-pan="1"] .plq-head .lang-switch { display: none; }
+.tj-plaque[data-pan="1"] .plq-kicker { font-size: 0.78em; line-height: 1.5; }
+.tj-plaque[data-pan="1"] .plq-title { font-size: 2.15em; }
+.tj-plaque[data-pan="1"] .plq-mark { margin-top: 0.45em; }
+.tj-plaque[data-pan="1"] .plq-mark::before, .tj-plaque[data-pan="1"] .plq-mark::after { width: 3.2em; }
+/* the cue to read on, its chevron after the last word, pointing along the slab */
+.tj-plaque[data-pan="1"] .plq-along {
+  display: block; margin-top: 2.2em; text-align: center;
+  font-size: 0.88em; line-height: 1.4; color: var(--plq-body);
+}
+.plq-along-end { white-space: nowrap; }
+.plq-along-cue {
+  display: inline-block; width: 0.55em; height: 0.55em; margin-left: 0.65em; vertical-align: 0.06em;
+  border-right: 1.5px solid var(--plq-gold); border-bottom: 1.5px solid var(--plq-gold);
+  transform: rotate(-45deg); animation: plq-along 1.8s ease-in-out infinite;
+}
+@keyframes plq-along { 0%, 100% { transform: translateX(-0.2em) rotate(-45deg); opacity: 0.5; } 50% { transform: translateX(0.22em) rotate(-45deg); opacity: 1; } }
+/* the four rules, one to a panel, starting level with one another and,
+   together, a little above the middle of the panels. The cut lines between
+   the panels are drawn on the list, so they are not dimmed with a panel. */
+.tj-plaque[data-pan="1"] .plq-rules {
+  grid-column: 2 / 6; grid-row: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto;
+  gap: 0; align-content: center; align-items: start;
+  min-height: 0; overflow: visible; padding: 2cqh 0 7cqh; -webkit-mask-image: none; mask-image: none;
+  background: linear-gradient(90deg, rgba(211, 169, 90, 0.34) 1.5px, transparent 1.5px) 0 3.2cqh / 25% calc(100% - 6.4cqh) repeat-x;
+}
+.tj-plaque[data-pan="1"] .plq-rules li { grid-template-columns: 2.5em minmax(0, 1fr); gap: 0 0.75em; padding: 0 1.6cqw; }
+.tj-plaque[data-pan="1"] .plq-rules li::before { display: none; }
+.tj-plaque[data-pan="1"] .plq-rules li:nth-child(1) { --k: 1; }
+.tj-plaque[data-pan="1"] .plq-rules li:nth-child(2) { --k: 2; }
+.tj-plaque[data-pan="1"] .plq-rules li:nth-child(3) { --k: 3; }
+.tj-plaque[data-pan="1"] .plq-rules li:nth-child(4) { --k: 4; }
+.tj-plaque[data-pan="1"] .plq-num { grid-row: auto; align-self: center; width: 2.5em; height: 2.5em; font-size: 1em; }
+.tj-plaque[data-pan="1"] .plq-rules h3 { align-self: center; margin: 0; font-size: 1.12em; line-height: 1.3; }
+.tj-plaque[data-pan="1"] .plq-rules p { grid-column: 1 / -1; margin-top: 1.05em; font-size: 0.97em; line-height: 1.62; }
+.tj-plaque[data-pan="1"] .plq-foot {
+  --k: 4; grid-column: 5; grid-row: 2; margin: 0 1.6cqw; padding: 0.85em 0 0.3em;
+  justify-content: flex-start; font-size: 0.86em; line-height: 1.45;
+}
+:lang(ta) .tj-plaque[data-pan="1"] .plq-title { font-size: 1.9em; }
+:lang(ta) .tj-plaque[data-pan="1"] .plq-rules h3 { font-size: 1.04em; line-height: 1.45; }
+:lang(ta) .tj-plaque[data-pan="1"] .plq-rules p { font-size: 0.92em; line-height: 1.66; }
 /* Without the scene (it failed, or the graphics chip took its memory back)
    the slab is not there to carry the copy: it stands on its own over the
    painted sky, centred below the header, in its own black stone. */
@@ -596,6 +679,27 @@ html.tj-locked, html.tj-locked body { overflow: hidden; overscroll-behavior: non
   transform-origin: 0 0; visibility: hidden; pointer-events: none;
 }
 .tj-workspace.is-open { pointer-events: auto; }
+/* On a tall screen (path.js: lightMode) the page is not laid on the slab: it
+   is there whole and flat from the moment the daylight fills the view, and is
+   seen as the light clears (.tj-daylight, below). */
+.tj-workspace[data-light="1"] { --ws-o: 1; --ws-ink: 1; }
+.tj-workspace[data-light="1"]:not(.is-open) .tj-ws-scroll { -webkit-mask-image: none; mask-image: none; }
+/* The daylight, on a tall screen: stepping out of the dim hall into the
+   sunlit courtyard. It glows up in the doorway, spreads till it fills the
+   view (rail.js, DAYLIGHT: from 4.7, full at 4.83) and clears from 4.88 to
+   4.98, the page there beneath it, as the eyes take in the light. Only its
+   opacity and size change, which the compositor does without drawing it
+   again. */
+.tj-daylight {
+  --sun: clamp(0, (var(--tj-r, 0) - 4.7) / 0.13, 1);
+  --clear: clamp(0, (var(--tj-r, 0) - 4.88) / 0.1, 1);
+  position: fixed; inset: 0; z-index: 45; pointer-events: none; visibility: hidden;
+  background: radial-gradient(ellipse 60% 46% at 50% 52%, #fffdf8 0%, #fff8ea 55%, rgba(255, 243, 222, 0.85) 80%, rgba(255, 238, 210, 0) 100%);
+  opacity: calc(var(--sun) * (1 - var(--clear)));
+  transform: scale(calc(0.55 + 2.2 * var(--sun) * var(--sun)));
+  will-change: opacity, transform;
+}
+.tj-workspace[data-light="1"] + .tj-daylight { visibility: visible; }
 .tj-ws-bg { position: absolute; inset: 0; opacity: var(--ws-o); }
 .tj-ws-scroll {
   position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: var(--site-header-h, 4.5rem);
@@ -641,5 +745,13 @@ html.tj-locked, html.tj-locked body { overflow: hidden; overscroll-behavior: non
 @media (prefers-reduced-motion: reduce) {
   .sky-gate { animation: none; }
   .sky-enter::after { animation: none; }
-  .plq-cue { animation: none; }
+  .plq-cue, .plq-along-cue { animation: none; }
+  /* (the daylight comes up as a plain fade, without spreading) */
+  .tj-daylight { transform: none; background: #fff8ea; }
 }
+
+/* a returning reader opens at the workspace (TempleJourney.jsx, returningReader):
+   it comes up softly, without the walk */
+.tj-workspace.is-quick { animation: tj-quick-in 0.45s ease both; }
+@keyframes tj-quick-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tj-workspace.is-quick { animation: none; } }

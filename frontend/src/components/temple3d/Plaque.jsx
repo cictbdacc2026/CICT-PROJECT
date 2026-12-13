@@ -4,14 +4,17 @@ import LangSwitch from '../LangSwitch'
 // The notice board on the way to the workspace: four things that make a good
 // reading, and why. The same words are cut and gilded on a black granite slab
 // in the scene (plaqueArt.js), so they can be read from across the floor as
-// the visitor walks up; this page copy is laid over the slab's face when the
-// visitor stands before it on a narrow screen, where the slab runs past the
-// sides.
+// the visitor walks up. On a narrow screen, where the slab runs past the
+// sides, the visitor reads along it, a panel at a time (path.js), and this
+// page copy is laid over its whole face, crisp, in the same five panels: the
+// heading, with a cue to read on, and the four rules.
 
 // the rules' numbers, each in a gilded ring
 export const NUMS = ['1', '2', '3', '4']
 export const KICKER = ['Before you enter the workspace', 'பணியிடத்துக்குள் போகும் முன்']
 export const TITLE = ['Four things for a good reading', 'நல்ல முடிவுக்கு நான்கு குறிப்புகள்']
+// the cue on the heading's panel, when the slab is read along its length
+export const ALONG = ['Scroll to read on', 'ஸ்க்ரோல் செய்து தொடர்ந்து படியுங்கள்']
 export const FOOT = ['Scroll on: the doors ahead open onto your workspace.',
   'தொடர்ந்து ஸ்க்ரோல் செய்யுங்கள்: முன்னால் உள்ள கதவுகள் உங்கள் பணியிடத்துக்குத் திறக்கும்.']
 export const RULES = [
@@ -49,6 +52,11 @@ export default function Plaque({ anchorRef, live }) {
           <span className="plq-mark" aria-hidden="true">
             <svg viewBox="0 0 24 20" width="1em" height="0.84em"><circle cx="12" cy="4.5" r="3" /><circle cx="5.5" cy="14.5" r="3" /><circle cx="18.5" cy="14.5" r="3" /></svg>
           </span>
+          <p className="plq-along" aria-hidden="true">
+            {/* the chevron kept on the line of the last word */}
+            {t(...ALONG).replace(/\s+\S+$/, '')}{' '}
+            <span className="plq-along-end">{t(...ALONG).match(/\S+$/)?.[0]}<span className="plq-along-cue" /></span>
+          </p>
         </header>
         <ol className="plq-rules" data-lenis-prevent>
           {RULES.map((r, i) => (

@@ -7,7 +7,7 @@ import { makeCanvas, canvasTexture } from './canvasArt'
 import { mouldedBlock } from './mouldings'
 import { boxUV, Scatter, MODEL } from './models'
 import { asFoliage } from './Outer3D'
-import { WALL, PANEL, DOORS_OPEN, panelHeight } from './path'
+import { WALL, DOORS_OPEN, fieldWidth } from './path'
 import { LIGHT_ASSETS, LITE, aniso } from './device'
 import { sunShadow } from './sunShadow'
 
@@ -407,9 +407,9 @@ function shadeTexture(stops) {
 
 function Wall({ sandstone }) {
   const { size } = useThree()
-  // the middle field: the page's rectangle (path.js, framePanel) and a margin
-  const a = size.width / size.height
-  const cw = Math.round((panelHeight(a) * a + 2 * PANEL.margin) * 100) / 100
+  // the middle field: the page's rectangle (path.js, framePanel) and a margin;
+  // on a tall screen, where the page is not laid on it (path.js: lightMode), as on a wide one
+  const cw = Math.round(fieldWidth(size.width / size.height) * 100) / 100
   const body = useMemo(() => mouldedBlock(SECTION, HW, THICK / 2), [])
   const { geometry, frame, fields } = useMemo(() => wallGeometry(cw), [cw])
   useEffect(() => () => { geometry.dispose(); frame.dispose() }, [geometry, frame])

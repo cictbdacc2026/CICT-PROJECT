@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { useGenerated, tileRepeat } from './materials'
 import { makeCanvas, canvasTexture, jaaliTexture, beamTexture, graniteSpeckle } from './canvasArt'
 import { mouldedBlock } from './mouldings'
-import { PLACES, span, sampleLight, DOORS_OPEN } from './path'
+import { PLACES, span, sampleLight, DOORS_OPEN, panMode } from './path'
 import { ModelInstances, MODEL, boxUV } from './models'
 import TempleDoor from './Door'
 import { drawPlaque, plaqueFontsReady } from './plaqueArt'
@@ -91,6 +91,8 @@ function ReadingSlab({ lang, frame }) {
   const { size } = useThree()
   const hi = !LIGHT_ASSETS && size.width * Math.max(Math.min(2, window.devicePixelRatio || 1), START_RATIO) >= 1400
   const canvas = useMemo(() => makeCanvas(hi ? 3072 : 2048, hi ? 1396 : 931), [hi])
+  // on a narrow screen the words are set in panels, to be read along the slab
+  const pan = panMode(size.width, size.height)
   const tex = useMemo(() => {
     const t = canvasTexture(canvas)
     t.anisotropy = aniso(8)
@@ -100,7 +102,7 @@ function ReadingSlab({ lang, frame }) {
     let alive = true, queued = 0
     const draw = () => {
       if (!alive) return
-      drawPlaque(canvas, lang)
+      drawPlaque(canvas, lang, pan)
       tex.needsUpdate = true
     }
     // repaint once fonts arrive (a face that loads late would otherwise stay in a fallback font)
@@ -109,7 +111,7 @@ function ReadingSlab({ lang, frame }) {
     plaqueFontsReady().then(later)
     document.fonts?.addEventListener?.('loadingdone', later)
     return () => { alive = false; cancelAnimationFrame(queued); document.fonts?.removeEventListener?.('loadingdone', later) }
-  }, [canvas, tex, lang])
+  }, [canvas, tex, lang, pan])
   useEffect(() => () => tex.dispose(), [tex])
   // the slab's edges: the same black stone
   const black = useMemo(() => {

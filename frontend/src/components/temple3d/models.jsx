@@ -1,19 +1,23 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
-import { LIGHT_ASSETS } from './device'
+import { LIGHT_ASSETS, SAVE_DATA } from './device'
 import { sunShadow } from './sunShadow'
 
 // Scanned and modelled assets in public/models (compressed with meshopt).
 // Sources and licences are recorded in frontend/CREDITS.md (not shown on the site).
 // Light devices get the _s files: the same geometry, textures at half the size
-// (a quarter of the graphics memory). index.html preloads the gopuram by the
-// same rule.
+// (a quarter of the graphics memory). Not the scanned gopuram: one photograph
+// covers the whole tower, and the walk comes so close to it that on a phone
+// the half-size one goes soft while the stone round it stays sharp. So every
+// device has the 2048 one (and some the 4096: Gopuram3D.jsx); only with data
+// saver on, the 1024. index.html preloads it by the same rule, when it is the
+// one shown (GOPURAM_STYLE, below).
 const base = import.meta.env.BASE_URL
 const s = LIGHT_ASSETS ? '_s' : ''
 export const MODEL = {
   pillar: `${base}models/pillar.glb`, // Hindu Temple Pillar, Zenodo 10272130, CC BY 4.0
-  gopuram: `${base}models/gopuram${s}.glb`, // Uthirakosamangai temple, Archéomatique, Sketchfab, CC BY-NC 4.0
+  gopuram: `${base}models/gopuram${SAVE_DATA ? '_s' : ''}.glb`, // Uthirakosamangai temple, Archéomatique, Sketchfab, CC BY-NC 4.0
   gopuram4k: `${base}models/gopuram_4k.webp`,
   tree2: `${base}models/island_tree_02.glb`, // Poly Haven, CC0
   palm: `${base}models/palm${s}.glb`, // "Coconut Palm", evolveduk, Sketchfab, CC BY 4.0
@@ -99,7 +103,23 @@ export function ModelInstances({ url, items, material, onBottom = true, projectU
   return <instancedMesh ref={ref} args={[mesh.geometry, material ?? mesh.material, items.length]} frustumCulled={false} />
 }
 
-useGLTF.preload(MODEL.gopuram)
+// Which gopuram stands at the gate: 'scan', the photogrammetry of the
+// Uthirakosamangai gopuram, exactly as it stands; 'painted', built from code
+// to its measure and painted after it (paintedTower.js); or 'chola', built
+// from code after the Keralantakan gateway of the great temple at Thanjavur
+// (cholaTower.js). The last two are kept whole as backups. Change the default
+// here to bring one back for everyone; ?gopuram=painted (or =chola, =scan) in
+// the address picks one by hand. (index.html fetches the scan early unless
+// the address asks for another.)
+const GOPURAMS = ['scan', 'painted', 'chola']
+export const GOPURAM_DEFAULT = 'scan'
+export const GOPURAM_STYLE = (() => {
+  try {
+    const asked = new URLSearchParams(window.location.search).get('gopuram')
+    return GOPURAMS.includes(asked) ? asked : GOPURAM_DEFAULT
+  } catch { return GOPURAM_DEFAULT }
+})()
+if (GOPURAM_STYLE === 'scan') useGLTF.preload(MODEL.gopuram)
 
 /**
  * Clones of a whole GLB scene (shared geometry and materials).

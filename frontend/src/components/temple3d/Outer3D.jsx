@@ -5,9 +5,9 @@ import { Sparkles, useTexture } from '@react-three/drei'
 import { useSurface, gold } from './materials'
 import { makeCanvas, canvasTexture, drawKolam } from './canvasArt'
 import { PLACES, span } from './path'
-import { Scatter, MODEL } from './models'
+import { Scatter, MODEL, GOPURAM_STYLE } from './models'
 import { mouldedBlock, PEDESTAL, WALL_BASE, WALL_COPING } from './mouldings'
-import Gopuram3D from './Gopuram3D'
+import Gopuram3D, { GATE_HALF_WIDTH } from './Gopuram3D'
 import { LIGHT_ASSETS, LITE, aniso } from './device'
 
 /* ── Compound walls with kavi stripes ──────────────────────────────── */
@@ -239,10 +239,11 @@ for (let i = 0; i < 20; i++) {
   })
 }
 const FRANGIPANI = []
-// big bushes in front of the compound wall, either side of the gate
+// big bushes in front of the compound wall, either side of the gate, from
+// the foot of its plinth outwards
 for (let i = 0; i < 16; i++) {
   const side = i % 2 ? 1 : -1
-  FRANGIPANI.push({ position: [side * (7.6 + Math.floor(i / 2) * 3.8 + rand(i + 7) * 1.5), 0, 2.6 + rand(i + 11) * 2.4], rotationY: rand(i + 13) * 6.28, scale: 1.15 + rand(i + 17) * 0.35 })
+  FRANGIPANI.push({ position: [side * (GATE_HALF_WIDTH + 0.3 + Math.floor(i / 2) * 3.8 + rand(i + 7) * 1.5), 0, 2.6 + rand(i + 11) * 2.4], rotationY: rand(i + 13) * 6.28, scale: 1.15 + rand(i + 17) * 0.35 })
 }
 // along the path and in the near foreground
 for (let z = 21; z <= 36; z += 3.8) {
@@ -312,7 +313,8 @@ export default function Outer3D({ rail, reduced, settled }) {
 
       <Gopuram3D position={[-30, 0, -52]} scale={0.72} gate={false} />
       <Gopuram3D position={[52, 0, -110]} scale={0.5} gate={false} />
-      <Vimana position={[12.2, 0, -7.5]} scale={0.8} />
+      {/* (a little further out beside the broader Chola gopuram, so its dome still shows) */}
+      <Vimana position={[GOPURAM_STYLE === 'chola' ? 13.2 : 12.2, 0, -7.5]} scale={0.8} />
 
       {LIONS.map((l, i) => (
         <mesh key={i} geometry={pedestalGeo} material={granite} position={[l.position[0], 0, l.position[2]]} />

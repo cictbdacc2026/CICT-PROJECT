@@ -78,7 +78,14 @@
           }
           var base = '%BASE_URL%' // the site's folder (vite.config.js)
           add(base + 'fonts/cormorant-garamond-latin.woff2', 'font', 'font/woff2')
-          add(base + (lite ? 'models/gopuram_s.glb' : 'models/gopuram.glb'), 'fetch', 'model/gltf-binary')
+          // a signed-in reader who has walked through once opens at the workspace,
+          // and the scene loads only if they walk through again (TempleJourney.jsx,
+          // returningReader): nothing more to fetch now
+          if (session && session.user && localStorage.getItem('tirs-walked') === '1' && !/[?&]walk(=|&|$)/.test(location.search)) return
+          // the scanned gopuram, unless the address asks for one built from code
+          // (models.jsx, GOPURAM_STYLE): its 2048 photographs on every device, the
+          // 1024 ones only with data saver on (models.jsx, MODEL.gopuram)
+          if (!/[?&]gopuram=(painted|chola)(&|$)/.test(location.search)) add(base + (n.connection && n.connection.saveData ? 'models/gopuram_s.glb' : 'models/gopuram.glb'), 'fetch', 'model/gltf-binary')
           add(base + (lite ? 'hdri/sky_2k.jpg?v=7' : 'hdri/sky_4k.jpg?v=7'), 'image')
         } catch (e) { /* no storage: the files load with the scene */ }
       })()

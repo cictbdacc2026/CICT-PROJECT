@@ -1,11 +1,12 @@
 import * as THREE from 'three'
-import { ARRIVAL, STAND_AT, STAND_END, PLAQUE_AT, PLAQUE_END, DOORS_OPEN, OUT_DOOR, AT_WALL, RAIL_END } from './rail'
+import { ARRIVAL, STAND_AT, STAND_END, PLAQUE_AT, PLAQUE_END, DOORS_OPEN, OUT_DOOR, AT_WALL, RAIL_END, PLAQUE_PANELS, panMode, plaquePan } from './rail'
 
 // The camera, the light and the places along the rail (rail.js has its
 // landmarks). Down through the gate, past the palm-leaf manuscript on its stand
 // just inside, along the hall to a plaque that says how to get a good reading;
 // then on to the doors at its end, which open onto the courtyard behind the
-// hall; the workspace is the blank middle panel of the inscribed wall across it.
+// hall; the workspace is the blank middle panel of the inscribed wall across it
+// (on a tall screen, the daylight the visitor steps out into: rail.js, DAYLIGHT).
 export * from './rail'
 
 // Layout (metres): gopuram base spans z ∈ [-5, 5] with steps to z = 6.6;
@@ -91,49 +92,83 @@ buildRun()
 
 // ── The plaque ───────────────────────────────────────────────────────────
 // The notice board's face (x = 6.36, facing −x; screen right is +z). The
-// camera stands square on to it at a distance chosen for the screen's shape:
-// on wide screens the whole plaque is in view; on narrow ones it fills the
-// height and runs past the sides. framePlaque() also lays out the text: the
-// part of the face that is on screen at that distance, under the header, as a
-// quad on the stone (PLAQUE_TEXT.quad) and its size in pixels there (w, h).
+// camera stands square on to it at a distance chosen for the screen's shape.
+// On a wide screen the whole plaque is in view and its painted face is what
+// is read (the page copy stays invisible over it, for screen readers only).
+// On a narrow one (rail.js: panMode) the slab fills the height under the
+// header and runs past the sides, and is read along its length: its words
+// are set in five panels side by side, and the camera steps from one to the
+// next as the visitor scrolls (PAN, plaquePan), the page copy laid over the
+// whole face, crisp, in the same panels. framePlaque() places the camera and
+// lays out the copy: the part of the face it covers, as a quad on the stone
+// (PLAQUE_TEXT.quad), and its size in pixels there (w, h).
 const STONE = { x: 6.36, y: 2.5, z: -30, halfW: 2.2, halfH: 1.0, border: 0.09 }
-// wide: the whole board is in view, so its painted face is what is read and
-// the page copy stays invisible over it (for screen readers only)
+// the gilded inlay round the words (plaqueArt.js: 0.056 of the face's height)
+const INLAY = 0.112
+// how much of the slab's frame shows beyond its end at the first and last panel
+const FRAME_SHOWN = 0.14
 export const PLAQUE_TEXT = {
-  w: 0, h: 0, wide: false,
+  w: 0, h: 0, wide: false, pan: false,
   quad: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()],
 }
+// the camera's height and distance off the face, and where along the slab it
+// stands for each panel (z)
+const PAN = { on: false, x: 0, y: 0, stops: [] }
 export function framePlaque(W, H, fovDeg, top = 72) {
   const tv = Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2)
   const th = tv * (W / H)
-  PLAQUE_TEXT.wide = W / H >= 1.15
+  const pan = panMode(W, H)
+  PLAQUE_TEXT.wide = !pan
+  PLAQUE_TEXT.pan = pan
   // the slab is framed in the band under the header, so the header stays over
   // the wall above it, never over the slab's words
   const band = H - top - 16
-  // (wide: with room either side for the slab's frame and cornice)
-  const d = PLAQUE_TEXT.wide
-    ? Math.max(STONE.halfW / (0.84 * th), STONE.halfH / (0.76 * tv), STONE.halfH * H / (0.9 * band * tv))
-    : STONE.halfH * H / (0.95 * band * tv)
+  const panelW = (2 * STONE.halfW - 2 * INLAY) / PLAQUE_PANELS
+  // wide: with room either side for the slab's frame and cornice. Narrow: the
+  // slab fills the band, and a panel is never wider than the screen
+  const d = pan
+    ? Math.max(STONE.halfH * H / (0.95 * band * tv), panelW * H / (0.94 * W * 2 * tv))
+    : Math.max(STONE.halfW / (0.84 * th), STONE.halfH / (0.76 * tv), STONE.halfH * H / (0.9 * band * tv))
   const ppm = H / (2 * d * tv) // pixels per metre on the face, at PLAQUE_AT
   const yc = top + 8 + band / 2 // the board's centre on screen
   const dy = (yc - H / 2) / ppm // the camera stands this much higher, looking level
   const [a, b] = keys.filter(k => k.r === PLAQUE_AT || k.r === PLAQUE_END)
+  const [q0, q1, q2, q3] = PLAQUE_TEXT.quad
+  PAN.on = pan
+  if (pan) {
+    // Each panel in the middle of the screen, except that at the two ends the
+    // view goes on to show the end of the slab and its frame, so that it is
+    // seen to begin and to end there (the panel itself a little off centre)
+    const half = W / ppm / 2
+    const zL = STONE.z - STONE.halfW, zR = STONE.z + STONE.halfW
+    const first = zL - FRAME_SHOWN + half, last = zR + FRAME_SHOWN - half
+    PAN.stops = Array.from({ length: PLAQUE_PANELS }, (_, k) => {
+      if (first >= last) return STONE.z
+      const mid = zL + INLAY + (k + 0.5) * panelW
+      return k === 0 ? first : k === PLAQUE_PANELS - 1 ? last : THREE.MathUtils.clamp(mid, first, last)
+    })
+    PAN.x = STONE.x - d
+    PAN.y = STONE.y + dy
+    a.p.set(PAN.x, PAN.y, PAN.stops[0]); a.l.set(STONE.x, PAN.y, PAN.stops[0])
+    b.p.set(PAN.x, PAN.y, PAN.stops[PLAQUE_PANELS - 1]); b.l.set(STONE.x, PAN.y, PAN.stops[PLAQUE_PANELS - 1])
+    // the copy covers the whole face, a hair inside its edge, and draws its
+    // own inlay (in the same place as the painted one)
+    const e = 0.012, x = STONE.x - 0.004
+    q0.set(x, STONE.y + STONE.halfH - e, zL + e); q1.set(x, STONE.y + STONE.halfH - e, zR - e)
+    q2.set(x, STONE.y - STONE.halfH + e, zR - e); q3.set(x, STONE.y - STONE.halfH + e, zL + e)
+    PLAQUE_TEXT.w = Math.round(2 * (STONE.halfW - e) * ppm)
+    PLAQUE_TEXT.h = Math.round(2 * (STONE.halfH - e) * ppm)
+    return
+  }
   a.p.set(STONE.x - d, STONE.y + dy, STONE.z); a.l.set(STONE.x, STONE.y + dy, STONE.z)
   b.p.set(STONE.x - d * 0.97, STONE.y + dy, STONE.z); b.l.set(STONE.x, STONE.y + dy, STONE.z)
-
-  // wide: inside the painted inlay. Narrow: the copy covers the face nearly to
-  // its edge and draws its own inlay, so the painted one does not show twice
-  const inset = (PLAQUE_TEXT.wide ? STONE.border : 0.012) * ppm
-  // on a narrow screen the board runs past the sides: the copy then covers it
-  // edge to edge, so no part of the painted face shows beside it
-  const L = Math.max(W / 2 - STONE.halfW * ppm + inset, 0)
-  const R = Math.min(W / 2 + STONE.halfW * ppm - inset, W)
-  const T = Math.max(yc - STONE.halfH * ppm + inset, top + 6)
-  const B = Math.min(yc + STONE.halfH * ppm - inset, H - 10)
+  // inside the painted inlay
+  const inset = STONE.border * ppm
+  const L = W / 2 - STONE.halfW * ppm + inset, R = W / 2 + STONE.halfW * ppm - inset
+  const T = yc - STONE.halfH * ppm + inset, B = yc + STONE.halfH * ppm - inset
   PLAQUE_TEXT.w = Math.round(R - L)
   PLAQUE_TEXT.h = Math.round(B - T)
   const onFace = (v, x, y) => v.set(STONE.x - 0.004, STONE.y + dy + (H / 2 - y) / ppm, STONE.z + (x - W / 2) / ppm)
-  const [q0, q1, q2, q3] = PLAQUE_TEXT.quad
   onFace(q0, L, T); onFace(q1, R, T); onFace(q2, R, B); onFace(q3, L, B)
 }
 
@@ -202,26 +237,54 @@ export const WALL = { z: -61, plinth: 0.78, frieze: 3.72, cy: 2.24, fieldH: 2.32
 export const PANEL = {
   h: 2.2,
   w: 3.5,
+  light: false, // not on the slab: in the daylight (tall screens: below)
   margin: 0.07,
   center: new THREE.Vector3(0, WALL.cy, WALL.z + 0.024),
   quad: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()],
 }
 // the page's height on the slab for a screen of aspect `a` (it is a × as wide)
 export const panelHeight = a => Math.min(WALL.fieldH - 2 * PANEL.margin, 5.2 / a)
+
+// ── Into the daylight (tall screens) ─────────────────────────────────────
+// On a screen taller than it is wide the page is tall, and nothing tall is
+// set up in a wall, nor left out in a courtyard. There the walk ends in the
+// doorway: the doors open on the sunlit courtyard, the visitor steps out of
+// the dim hall into it, and the daylight fills the view, as it fills the eyes,
+// then clears to the page, flat and whole (rail.js, DAYLIGHT; the light itself
+// is temple3d.css, .tj-daylight). The wall's middle slab is then as wide as on
+// a wide screen, and blank, seen through the doorway as the doors swing open.
+export const lightMode = a => a < 1
+// the middle field's width on the wall for a screen of aspect `a`: the page's
+// rectangle and a margin, or (in the daylight) as on a wide screen
+export const fieldWidth = a => {
+  const b = lightMode(a) ? 1.6 : a
+  return panelHeight(b) * b + 2 * PANEL.margin
+}
 export function framePanel(W, H, fovDeg) {
   const P = PANEL, a = W / H
-  P.h = panelHeight(a)
-  P.w = P.h * a
+  P.light = lightMode(a)
+  const b = P.light ? 1.6 : a
   const [q0, q1, q2, q3] = P.quad
+  const tan = Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2)
+  const [out, near, end] = keys.slice(-3)
+  out.p.set(0, 2.06, -50.8)
+  P.center.set(0, WALL.cy, WALL.z + 0.024)
+  P.h = panelHeight(b)
+  P.w = P.h * b
   const at = (v, sx, sy) => v.set(sx * P.w / 2, P.center.y + sy * P.h / 2, P.center.z)
   at(q0, -1, 1); at(q1, 1, 1); at(q2, 1, -1); at(q3, -1, -1)
-  const d = P.h / 2 / Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2)
-  // the walk: out of the doorway, then on, rising a little to the slab's
-  // middle, and up to it, square on
-  const [out, near, end] = keys.slice(-3)
-  end.p.set(0, P.center.y, P.center.z + d)
-  near.p.set(0, P.center.y - 0.04, P.center.z + d + 2.6)
-  out.p.set(0, 2.06, -50.8)
+  if (P.light) {
+    // the walk: out of the doorway and a few steps on into the courtyard,
+    // eyes on the wall across it, while the daylight comes up
+    near.p.set(0, 2.0, -52.6)
+    end.p.set(0, 1.92, -54.6)
+  } else {
+    const d = P.h / 2 / tan
+    // the walk: out of the doorway, then on, rising a little to the slab's
+    // middle, and up to it, square on
+    end.p.set(0, P.center.y, P.center.z + d)
+    near.p.set(0, P.center.y - 0.04, P.center.z + d + 2.6)
+  }
   for (const k of keys) if (k.r >= DOORS_OPEN[1]) k.l.copy(P.center)
   buildRun()
 }
@@ -235,6 +298,15 @@ export function samplePose(rail, outPos, outLook) {
     const u = 1 - Math.pow((1 + Math.cos(Math.PI * t)) / 2, 1.8)
     RUN.pos.getPointAt(u, outPos)
     RUN.look.getPointAt(u, outLook)
+    return
+  }
+  if (PAN.on && rail > PLAQUE_AT && rail < PLAQUE_END) {
+    // reading along the plaque: square on to it, from panel to panel
+    const s = plaquePan(rail)
+    const i = Math.min(PAN.stops.length - 2, Math.floor(s))
+    const z = PAN.stops[i] + (PAN.stops[i + 1] - PAN.stops[i]) * (s - i)
+    outPos.set(PAN.x, PAN.y, z)
+    outLook.set(STONE.x, PAN.y, z)
     return
   }
   for (let i = 0; i < keys.length - 1; i++) {
