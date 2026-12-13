@@ -2,7 +2,7 @@
 #   pip install -r backend/requirements-test.txt
 #   python -m pytest backend/tests
 fastapi>=0.100.0
-httpx>=0.24
+httpx>=0.29.0
 python-multipart>=0.0.6
 PyJWT>=2.8.0
 cryptography>=42
