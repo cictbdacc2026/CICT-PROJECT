@@ -5,9 +5,9 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
 
 # Web framework
-fastapi==0.166.0
-uvicorn[standard]==0.56.0
-python-multipart==0.0.34
+fastapi==0.168.3
+uvicorn[standard]==0.58.0
+python-multipart==0.0.36
 
 # The reading models (CPU builds: no graphics card needed)
 torch==2.15.0
